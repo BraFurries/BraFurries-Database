@@ -746,7 +746,7 @@ def run() -> None:
             "SELECT COUNT(*) FROM information_schema.TABLES "
             "WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN "
             "('guild_role_tool_operations','guild_role_tool_audit')"
-        )) + 19, "schema count includes Drive external grants",
+        )) + 19, "schema count includes Drive collaborator grants",
     )
     count(
         "SELECT COUNT(*) FROM information_schema.TABLES "
@@ -810,6 +810,10 @@ def run() -> None:
     count("SELECT COUNT(*) FROM platform_google_drive_trash_operations", 0, "Drive trash operations start empty")
     count("SELECT COUNT(*) FROM flyway_schema_history WHERE success=1 AND version='20261127.006'",
         1, "Drive trash migration recorded once")
+    count("SELECT COUNT(*) FROM flyway_schema_history WHERE success=1 AND version='20261201.002'",
+        1, "Drive collaborator grant migration recorded once")
+    count("SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='platform_google_drive_external_grants' AND index_name='uq_pgdeg_recipient' AND non_unique=0", 3, "One active grant per recipient")
+    count("SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='platform_google_drive_external_grants' AND index_name='uq_pgdeg_mutation' AND non_unique=0", 2, "One simultaneous permission mutation per file")
     count("SELECT COUNT(*) FROM platform_google_drive_external_grants", 0, "Drive external grants start empty")
     count("SELECT COUNT(*) FROM flyway_schema_history WHERE success=1 AND version='20261201.001'",
         1, "Drive external grant migration recorded once")
