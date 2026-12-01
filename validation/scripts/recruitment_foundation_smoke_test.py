@@ -54,6 +54,38 @@ def rejected(sql: str, description: str, *, error_code: int) -> None:
     print(f"PASS: {description}")
 
 
+def assert_drive_collaborator_uniqueness() -> None:
+    # Real MariaDB checks on disposable fixture rows, not production.
+    execute("INSERT INTO users (id,username) VALUES (90601,'drive_collaborator_a'),(90602,'drive_collaborator_b'),(90603,'drive_collaborator_c')")
+    def grant(number: int, actor: int, subject: str, status: str) -> str:
+        return (
+            "INSERT INTO platform_google_drive_external_grants "
+            "(id,google_subject,root_folder_id,anchor_folder_id,parent_folder_id,file_id,actor_user_id,"
+            "recipient_subject,recipient_email,permission_id,google_role,status,expires_at) VALUES "
+            f"('00000000-0000-4000-8000-{number:012d}','institution','root_folder','anchor_folder','parent_folder','file_123',"
+            f"{actor},'{subject}','{subject}@gmail.com','permission_{number}','writer','{status}',UTC_TIMESTAMP(6)+INTERVAL 30 MINUTE)"
+        )
+    try:
+        execute(grant(1, 90601, 'membera', 'ACTIVE'))
+        execute(grant(2, 90602, 'memberb', 'ACTIVE'))
+        count("SELECT COUNT(*) FROM platform_google_drive_external_grants WHERE status='ACTIVE'", 2, "Two simultaneous collaborators")
+        rejected(grant(3, 90601, 'membera', 'ACTIVE'), "Duplicate active recipient", error_code=1062)
+        execute(grant(4, 90603, 'memberc', 'GRANTING'))
+        rejected("UPDATE platform_google_drive_external_grants SET status='REVOKING' WHERE recipient_subject='membera'",
+                 "Grant and revoke cannot mutate one ACL simultaneously", error_code=1062)
+        execute("UPDATE platform_google_drive_external_grants SET status='ACTIVE' WHERE recipient_subject='memberc'")
+        execute("UPDATE platform_google_drive_external_grants SET status='REVOKING' WHERE recipient_subject='membera'")
+        rejected("UPDATE platform_google_drive_external_grants SET status='REVOKING' WHERE recipient_subject='memberb'",
+                 "Two revocations cannot mutate one ACL simultaneously", error_code=1062)
+        execute("UPDATE platform_google_drive_external_grants SET status='REVOKED' WHERE recipient_subject='membera'")
+        execute("UPDATE platform_google_drive_external_grants SET status='REVOKING' WHERE recipient_subject='memberb'")
+        count("SELECT COUNT(*) FROM platform_google_drive_external_grants WHERE recipient_subject='memberc' AND status='ACTIVE'", 1,
+              "Revoking one collaborator leaves others active")
+    finally:
+        execute("DELETE FROM platform_google_drive_external_grants WHERE google_subject='institution' AND file_id='file_123'")
+        execute("DELETE FROM users WHERE id IN (90601,90602,90603)")
+
+
 def assert_portaria_clarification_uniqueness() -> None:
     """Real MariaDB semantics: only one unfinished ticket, unlimited closed history."""
     execute("INSERT INTO communities (id,name) VALUES (90501,'Ticket Fixture')")
@@ -746,7 +778,7 @@ def run() -> None:
             "SELECT COUNT(*) FROM information_schema.TABLES "
             "WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN "
             "('guild_role_tool_operations','guild_role_tool_audit')"
-        )) + 5, "schema count includes OAuth, onboarding, artists, revisions, Coddy admin, analytics, global blacklist, role tools and product variants",
+        )) + 20, "schema count includes Drive external administration",
     )
     count(
         "SELECT COUNT(*) FROM information_schema.TABLES "
@@ -759,6 +791,67 @@ def run() -> None:
         "AND TABLE_NAME IN ('platform_google_drive_connection','platform_google_drive_oauth_attempt','platform_google_drive_audit')",
         3, "institutional Drive connection and OAuth tables exist",
     )
+    count(
+        "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() "
+        "AND TABLE_NAME='platform_google_drive_managed_folders'",
+        1, "managed institutional Drive folder registry exists",
+    )
+    count(
+        "SELECT COUNT(*) FROM platform_google_drive_managed_folders",
+        0, "migration creates no managed folders",
+    )
+    count(
+        "SELECT COUNT(*) FROM flyway_schema_history WHERE success=1 AND version='20261126.005'",
+        1, "managed Drive folder migration recorded once",
+    )
+    for table in ("platform_google_drive_person_grants", "platform_google_drive_role_grants",
+                  "platform_google_drive_folder_access_audit"):
+        count(f"SELECT COUNT(*) FROM {table}", 0, "Drive ACL table starts empty")
+    count(
+        "SELECT COUNT(*) FROM flyway_schema_history WHERE success=1 AND version='20261126.006'",
+        1, "Drive ACL migration recorded once",
+    )
+    for table in ("platform_google_drive_upload_sessions", "platform_google_drive_upload_audit"):
+        count(f"SELECT COUNT(*) FROM {table}", 0, "Drive upload lifecycle starts empty")
+    count(
+        "SELECT COUNT(*) FROM flyway_schema_history WHERE success=1 AND version='20261126.007'",
+        1, "Drive upload migration recorded once",
+    )
+    for table in ("platform_google_drive_download_tickets", "platform_google_drive_folder_operations"):
+        count(f"SELECT COUNT(*) FROM {table}", 0, "Drive operation tables start empty")
+    count(
+        "SELECT COUNT(*) FROM flyway_schema_history WHERE success=1 AND version='20261127.001'",
+        1, "Drive operations migration recorded once",
+    )
+    count("SELECT COUNT(*) FROM platform_google_drive_rename_operations", 0, "Drive rename ledger starts empty")
+    count(
+        "SELECT COUNT(*) FROM flyway_schema_history WHERE success=1 AND version='20261127.002'",
+        1, "Drive rename migration recorded once",
+    )
+    count("SELECT COUNT(*) FROM platform_google_drive_replacement_intents", 0, "Drive replacement intents start empty")
+    count(
+        "SELECT COUNT(*) FROM flyway_schema_history WHERE success=1 AND version='20261127.003'",
+        1, "Drive replacement migration recorded once",
+    )
+    count("SELECT COUNT(*) FROM platform_google_drive_replacement_commits", 0, "Drive replacement commits start empty")
+    count("SELECT COUNT(*) FROM flyway_schema_history WHERE success=1 AND version='20261127.004'",
+        1, "Drive replacement commit migration recorded once")
+    count("SELECT COUNT(*) FROM platform_google_drive_transfer_operations", 0, "Drive transfer operations start empty")
+    count("SELECT COUNT(*) FROM flyway_schema_history WHERE success=1 AND version='20261127.005'",
+        1, "Drive transfer migration recorded once")
+    count("SELECT COUNT(*) FROM platform_google_drive_trash_operations", 0, "Drive trash operations start empty")
+    count("SELECT COUNT(*) FROM flyway_schema_history WHERE success=1 AND version='20261127.006'",
+        1, "Drive trash migration recorded once")
+    count("SELECT COUNT(*) FROM platform_google_drive_external_admin_audit", 0, "Drive external admin audit starts empty")
+    count("SELECT COUNT(*) FROM flyway_schema_history WHERE success=1 AND version='20261201.003'",
+        1, "Drive external admin audit migration recorded once")
+    count("SELECT COUNT(*) FROM flyway_schema_history WHERE success=1 AND version='20261201.002'",
+        1, "Drive collaborator grant migration recorded once")
+    count("SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='platform_google_drive_external_grants' AND index_name='uq_pgdeg_recipient' AND non_unique=0", 3, "One active grant per recipient")
+    count("SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='platform_google_drive_external_grants' AND index_name='uq_pgdeg_mutation' AND non_unique=0", 2, "One simultaneous permission mutation per file")
+    count("SELECT COUNT(*) FROM platform_google_drive_external_grants", 0, "Drive external grants start empty")
+    count("SELECT COUNT(*) FROM flyway_schema_history WHERE success=1 AND version='20261201.001'",
+        1, "Drive external grant migration recorded once")
     count(
         "SELECT COUNT(*) FROM platform_google_drive_connection",
         0, "migration must not create an institutional credential",
@@ -802,6 +895,7 @@ def run() -> None:
         "AND EXTRA LIKE '%GENERATED%'",
         1, "active applicant is a generated nullable unique-key component",
     )
+    assert_drive_collaborator_uniqueness()
     assert_portaria_clarification_uniqueness()
     count(
         "SELECT COUNT(*) FROM information_schema.COLUMNS "

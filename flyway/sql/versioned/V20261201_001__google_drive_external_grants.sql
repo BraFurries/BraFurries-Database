@@ -1,0 +1,31 @@
+-- Track only permissions created by the platform, not preexisting Google ACLs.
+CREATE TABLE platform_google_drive_external_grants (
+    id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    google_subject VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    root_folder_id VARCHAR(200) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    anchor_folder_id VARCHAR(200) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    parent_folder_id VARCHAR(200) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    file_id VARCHAR(200) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    actor_user_id INT(11) NOT NULL,
+    recipient_subject VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    recipient_email VARCHAR(255) NOT NULL,
+    permission_id VARCHAR(255) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    google_role VARCHAR(8) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    status VARCHAR(24) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    expires_at DATETIME(6) NOT NULL,
+    created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    next_check_at DATETIME(6) NULL,
+    revoked_at DATETIME(6) NULL,
+    active_file_id VARCHAR(200) CHARACTER SET ascii COLLATE ascii_bin
+      GENERATED ALWAYS AS (CASE WHEN status IN ('GRANTING','ACTIVE','REVOKING','RECONCILE_REQUIRED') THEN file_id ELSE NULL END) PERSISTENT,
+    PRIMARY KEY(id),
+    UNIQUE KEY uq_pgdeg_active(google_subject,active_file_id),
+    KEY idx_pgdeg_due(status,next_check_at),
+    KEY idx_pgdeg_actor(actor_user_id,created_at),
+    CONSTRAINT fk_pgdeg_actor FOREIGN KEY(actor_user_id) REFERENCES users(id) ON DELETE RESTRICT,
+    CONSTRAINT ck_pgdeg_role CHECK(google_role IN ('reader','writer')),
+    CONSTRAINT ck_pgdeg_state CHECK(status IN ('GRANTING','ACTIVE','REVOKING','REVOKED','ABORTED','RECONCILE_REQUIRED')),
+    CONSTRAINT ck_pgdeg_expiry CHECK(expires_at>created_at),
+    CONSTRAINT ck_pgdeg_permission CHECK(status NOT IN ('ACTIVE','REVOKING','REVOKED') OR permission_id IS NOT NULL)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
