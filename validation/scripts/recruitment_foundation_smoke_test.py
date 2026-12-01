@@ -54,6 +54,38 @@ def rejected(sql: str, description: str, *, error_code: int) -> None:
     print(f"PASS: {description}")
 
 
+def assert_drive_collaborator_uniqueness() -> None:
+    # Real MariaDB checks on disposable fixture rows, not production.
+    execute("INSERT INTO users (id,username) VALUES (90601,'drive_collaborator_a'),(90602,'drive_collaborator_b'),(90603,'drive_collaborator_c')")
+    def grant(number: int, actor: int, subject: str, status: str) -> str:
+        return (
+            "INSERT INTO platform_google_drive_external_grants "
+            "(id,google_subject,root_folder_id,anchor_folder_id,parent_folder_id,file_id,actor_user_id,"
+            "recipient_subject,recipient_email,permission_id,google_role,status,expires_at) VALUES "
+            f"('00000000-0000-4000-8000-{number:012d}','institution','root_folder','anchor_folder','parent_folder','file_123',"
+            f"{actor},'{subject}','{subject}@gmail.com','permission_{number}','writer','{status}',UTC_TIMESTAMP(6)+INTERVAL 30 MINUTE)"
+        )
+    try:
+        execute(grant(1, 90601, 'membera', 'ACTIVE'))
+        execute(grant(2, 90602, 'memberb', 'ACTIVE'))
+        count("SELECT COUNT(*) FROM platform_google_drive_external_grants WHERE status='ACTIVE'", 2, "Two simultaneous collaborators")
+        rejected(grant(3, 90601, 'membera', 'ACTIVE'), "Duplicate active recipient", error_code=1062)
+        execute(grant(4, 90603, 'memberc', 'GRANTING'))
+        rejected("UPDATE platform_google_drive_external_grants SET status='REVOKING' WHERE recipient_subject='membera'",
+                 "Grant and revoke cannot mutate one ACL simultaneously", error_code=1062)
+        execute("UPDATE platform_google_drive_external_grants SET status='ACTIVE' WHERE recipient_subject='memberc'")
+        execute("UPDATE platform_google_drive_external_grants SET status='REVOKING' WHERE recipient_subject='membera'")
+        rejected("UPDATE platform_google_drive_external_grants SET status='REVOKING' WHERE recipient_subject='memberb'",
+                 "Two revocations cannot mutate one ACL simultaneously", error_code=1062)
+        execute("UPDATE platform_google_drive_external_grants SET status='REVOKED' WHERE recipient_subject='membera'")
+        execute("UPDATE platform_google_drive_external_grants SET status='REVOKING' WHERE recipient_subject='memberb'")
+        count("SELECT COUNT(*) FROM platform_google_drive_external_grants WHERE recipient_subject='memberc' AND status='ACTIVE'", 1,
+              "Revoking one collaborator leaves others active")
+    finally:
+        execute("DELETE FROM platform_google_drive_external_grants WHERE google_subject='institution' AND file_id='file_123'")
+        execute("DELETE FROM users WHERE id IN (90601,90602,90603)")
+
+
 def assert_portaria_clarification_uniqueness() -> None:
     """Real MariaDB semantics: only one unfinished ticket, unlimited closed history."""
     execute("INSERT INTO communities (id,name) VALUES (90501,'Ticket Fixture')")
@@ -860,6 +892,7 @@ def run() -> None:
         "AND EXTRA LIKE '%GENERATED%'",
         1, "active applicant is a generated nullable unique-key component",
     )
+    assert_drive_collaborator_uniqueness()
     assert_portaria_clarification_uniqueness()
     count(
         "SELECT COUNT(*) FROM information_schema.COLUMNS "
