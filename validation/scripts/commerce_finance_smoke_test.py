@@ -448,6 +448,25 @@ def verify() -> None:
                   "7","selling one variant cannot consume another")
     require_equal(query("SELECT COUNT(*) FROM commerce_production_batches WHERE id IN (95001,95002) AND lot_group_id IS NULL"),
                   "2","legacy batch identities remain untouched")
+    # Unidentified suppliers are genuine NULLs; FK still protects known suppliers.
+    query("""
+        INSERT INTO commerce_production_batches
+            (id,product_id,supplier_id,quantity,unit_cost,additional_cost,total_cost,produced_on,
+             created_by_user_id,variant_id,variant_label_snapshot)
+        VALUES (98003,95001,NULL,2,20,0,40,'2026-11-03',95001,95001,'Tamanho: G')
+    """)
+    require_equal(query("SELECT COUNT(*) FROM commerce_production_batches WHERE id=98003 AND supplier_id IS NULL AND quantity=2 AND total_cost=40"),
+                  "1","stock without supplier preserves actual cost")
+    expect_sql_failure("UPDATE commerce_production_batches SET supplier_id=999999999 WHERE id=98003",
+                       "non-null supplier still requires valid foreign key")
+    query("UPDATE commerce_production_batches SET supplier_id=95001 WHERE id=98003")
+    require_equal(query("SELECT supplier_id FROM commerce_production_batches WHERE id=98003"),
+                  "95001","known supplier can be registered later")
+    query("UPDATE commerce_production_batches SET supplier_id=NULL WHERE lot_group_id=98001")
+    require_equal(query("SELECT COUNT(*) FROM commerce_production_batches WHERE lot_group_id=98001 AND supplier_id IS NULL"),
+                  "2","mixed stock accepts unknown supplier")
+    require_equal(query("SELECT SUM(quantity-sold_quantity) FROM commerce_production_batches WHERE lot_group_id=98001"),
+                  "8","optional supplier does not alter stock")
     print("PASS: finance ledger constraints, idempotent keys, royalty reversal, monthly uniqueness")
 
 def main() -> int:
