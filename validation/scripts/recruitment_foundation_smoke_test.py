@@ -778,7 +778,7 @@ def run() -> None:
             "SELECT COUNT(*) FROM information_schema.TABLES "
             "WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN "
             "('guild_role_tool_operations','guild_role_tool_audit')"
-        )) + 22, "schema count includes Drive external administration and frozen electorate",
+        )) + 23, "schema count includes electorate and stage deciders",
     )
     count(
         "SELECT COUNT(*) FROM information_schema.TABLES "
@@ -1033,7 +1033,7 @@ def run() -> None:
     count(
         "SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS "
         "WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME LIKE 'recruitment_%'",
-        38, "all recruitment foreign keys including frozen electorate exist",
+        42, "all recruitment foreign keys including stage deciders exist",
     )
 
     execute(
@@ -1680,6 +1680,19 @@ def run() -> None:
     execute(header + "VALUES (981002,985002,984002,0)")
     count("SELECT COUNT(*) FROM recruitment_vote_electorates WHERE community_id=981002 AND member_count=0",
           1, "empty electorate can be recorded without fabricating voters")
+
+    # Final deciders: exactly one target, always inside the same Community.
+    count("SELECT COUNT(*) FROM recruitment_stage_deciders", 0,
+          "no existing stage gets a fabricated decider")
+    decider = ("INSERT INTO recruitment_stage_deciders "
+               "(community_id,process_version_id,stage_id,user_id,role_id,created_by_user_id) ")
+    rejected(decider + "VALUES (981001,983001,984001,NULL,NULL,981002)",
+             "decider requires a person or role", error_code=4025)
+    execute(decider + "VALUES (981001,983001,984001,981003,NULL,981002)")
+    rejected(decider + "VALUES (981001,983001,984001,981003,NULL,981002)",
+             "one decider designation per person and stage", error_code=1062)
+    rejected(decider + "VALUES (981002,983001,984001,981003,NULL,981002)",
+             "decider cannot cross Community", error_code=1452)
 
     compose(
         "run", "--rm", "--no-deps", "flyway",
