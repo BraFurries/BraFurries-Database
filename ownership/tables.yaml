@@ -829,7 +829,8 @@ tables:
   status: ACTIVE
   domain_owner: API
   schema_authority: BraFurries-Database
-  runtime_readers: []
+  runtime_readers:
+  - BraFurries-API
   runtime_writers:
   - BraFurries-API
   identity_merge_writer: []
@@ -837,7 +838,7 @@ tables:
   id_semantics:
   - id=INTERNAL_COMMUNITY_AUDIT_ID
   - community_id=INTERNAL_COMMUNITY_ID
-  - actor_user_id=INTERNAL_USER_ID
+  - actor_user_id=INTERNAL_USER_ID_OR_NULL_FOR_SYSTEM
   logical_key: UNKNOWN
   physical_keys:
     primary_key:
@@ -858,7 +859,7 @@ tables:
   - BraFurries-Database/flyway/sql/versioned/V20261001_002__create_community_authorization_foundation.sql
   evidence:
   - flyway/sql/versioned/V20261001_002__create_community_authorization_foundation.sql
-  notes: Reserved for API administrative audit events; metadata must not be used to copy arbitrary PII or note contents.
+  notes: API administrative audit events. HUMAN requires an existing internal User; SYSTEM requires a null actor_user_id. Metadata must not copy arbitrary PII or note contents.
 - table: community_network_sync_runs
   status: ACTIVE
   domain_owner: API

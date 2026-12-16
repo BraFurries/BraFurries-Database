@@ -1514,6 +1514,36 @@ def run() -> None:
         "AND decision_source='OBJECTIVE_GRADE' AND objective_attempt_id IS NOT NULL",
         1, "objective decision references real attempt from same Community and stage",
     )
+    # Existing writers retain HUMAN by default; only explicit deterministic
+    # system decisions may omit a user. Exercise the actual MariaDB CHECK.
+    count(
+        "SELECT COUNT(*) FROM recruitment_stage_decisions "
+        "WHERE community_id=981001 AND application_id=985001 "
+        "AND decision_actor_type='HUMAN' AND decided_by_user_id=981001",
+        1, "legacy writer retains human attribution",
+    )
+    decision_where = " WHERE community_id=981001 AND application_id=985001 AND stage_id=984001"
+    rejected("UPDATE recruitment_stage_decisions SET decided_by_user_id=NULL" + decision_where,
+             "human decision requires an actor", error_code=4025)
+    rejected("UPDATE recruitment_stage_decisions SET decision_actor_type='SYSTEM'" + decision_where,
+             "system decision cannot impersonate a human", error_code=4025)
+    execute("UPDATE recruitment_stage_decisions SET decision_actor_type='SYSTEM', "
+            "decided_by_user_id=NULL" + decision_where)
+    count("SELECT COUNT(*) FROM recruitment_stage_decisions" + decision_where +
+          " AND decision_actor_type='SYSTEM' AND decided_by_user_id IS NULL "
+          "AND objective_attempt_id IS NOT NULL", 1, "system objective decision retains attempt")
+    rejected("UPDATE recruitment_stage_decisions SET decision_source='MANUAL', "
+             "objective_attempt_id=NULL" + decision_where,
+             "system cannot make a manual decision", error_code=4025)
+    rejected("UPDATE recruitment_stage_decisions SET decision_source='VOTE_TIE_OVERRIDE', "
+             "objective_attempt_id=NULL" + decision_where,
+             "tie override requires human attribution", error_code=4025)
+    rejected("INSERT INTO recruitment_stage_decisions "
+             "(community_id,application_id,stage_id,decision_actor_type,decision_source,outcome) "
+             "VALUES (981001,985001,984002,'SYSTEM','VOTE_MAJORITY','APPROVE')",
+             "system decision cannot cross Community stage boundary", error_code=1452)
+    execute("UPDATE recruitment_stage_decisions SET decision_actor_type='HUMAN', "
+            "decided_by_user_id=981001" + decision_where)
     count(
         "SELECT COUNT(*) FROM recruitment_stage_attempt_policies "
         "WHERE score_visibility='PRIVATE'",

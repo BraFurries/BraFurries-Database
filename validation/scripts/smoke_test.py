@@ -608,7 +608,8 @@ def assert_community_authorization_schema() -> None:
     for column, expected in {
         "id": ("bigint(20) unsigned", "NO", "<NULL>"),
         "community_id": ("int(11)", "NO", "<NULL>"),
-        "actor_user_id": ("int(11)", "NO", "<NULL>"),
+        "actor_user_id": ("int(11)", "YES", "NULL"),
+        "actor_type": ("varchar(16)", "NO", "'HUMAN'"),
         "action": ("varchar(64)", "NO", "<NULL>"),
         "target_type": ("varchar(64)", "YES", "NULL"),
         "target_id": ("varchar(128)", "YES", "NULL"),
@@ -1959,6 +1960,32 @@ def prove_community_authorization_constraints() -> None:
         "audit log rejects an unknown actor",
     )
 
+    require_equal(
+        query("SELECT COUNT(*) FROM community_audit_log WHERE community_id IN (501,502) AND actor_type='HUMAN' AND actor_user_id=501"),
+        "2", "legacy writes retain human authorship",
+    )
+    query(
+        "INSERT INTO community_audit_log (community_id, actor_type, actor_user_id, action) "
+        "VALUES (501,'SYSTEM',NULL,'AUTOMATIC_TEST')"
+    )
+    require_equal(
+        query("SELECT COUNT(*) FROM community_audit_log WHERE community_id=501 AND actor_type='SYSTEM' AND actor_user_id IS NULL"),
+        "1", "system author has no fictitious user",
+    )
+    for actor_type, actor_id in (("HUMAN","NULL"),("SYSTEM","501"),("INVALID","NULL")):
+        expect_sql_failure(
+            "INSERT INTO community_audit_log (community_id, actor_type, actor_user_id, action) "
+            f"VALUES (501,'{actor_type}',{actor_id},'INVALID')",
+            f"invalid audit author pair {actor_type}/{actor_id} is rejected",
+        )
+    expect_sql_failure(
+        "INSERT INTO community_audit_log (community_id, action) VALUES (501,'INVALID')",
+        "legacy insert cannot silently become system authored",
+    )
+    expect_sql_failure(
+        "INSERT INTO community_audit_log (community_id, actor_type, action) VALUES (999999,'SYSTEM','INVALID')",
+        "system author still requires an existing Community",
+    )
     query("DELETE FROM community_audit_log WHERE community_id IN (501, 502)")
     query("DELETE FROM community_user_capability_grants WHERE community_id IN (501, 502)")
     query("DELETE FROM community_team_role_capabilities WHERE community_id IN (501, 502)")
