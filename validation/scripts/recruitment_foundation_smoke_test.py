@@ -778,7 +778,7 @@ def run() -> None:
             "SELECT COUNT(*) FROM information_schema.TABLES "
             "WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN "
             "('guild_role_tool_operations','guild_role_tool_audit')"
-        )) + 20, "schema count includes Drive external administration",
+        )) + 23, "schema count includes electorate and stage deciders",
     )
     count(
         "SELECT COUNT(*) FROM information_schema.TABLES "
@@ -1033,7 +1033,7 @@ def run() -> None:
     count(
         "SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS "
         "WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME LIKE 'recruitment_%'",
-        35, "all recruitment foreign keys including candidate appeals exist",
+        42, "all recruitment foreign keys including stage deciders exist",
     )
 
     execute(
@@ -1514,6 +1514,36 @@ def run() -> None:
         "AND decision_source='OBJECTIVE_GRADE' AND objective_attempt_id IS NOT NULL",
         1, "objective decision references real attempt from same Community and stage",
     )
+    # Existing writers retain HUMAN by default; only explicit deterministic
+    # system decisions may omit a user. Exercise the actual MariaDB CHECK.
+    count(
+        "SELECT COUNT(*) FROM recruitment_stage_decisions "
+        "WHERE community_id=981001 AND application_id=985001 "
+        "AND decision_actor_type='HUMAN' AND decided_by_user_id=981001",
+        1, "legacy writer retains human attribution",
+    )
+    decision_where = " WHERE community_id=981001 AND application_id=985001 AND stage_id=984001"
+    rejected("UPDATE recruitment_stage_decisions SET decided_by_user_id=NULL" + decision_where,
+             "human decision requires an actor", error_code=4025)
+    rejected("UPDATE recruitment_stage_decisions SET decision_actor_type='SYSTEM'" + decision_where,
+             "system decision cannot impersonate a human", error_code=4025)
+    execute("UPDATE recruitment_stage_decisions SET decision_actor_type='SYSTEM', "
+            "decided_by_user_id=NULL" + decision_where)
+    count("SELECT COUNT(*) FROM recruitment_stage_decisions" + decision_where +
+          " AND decision_actor_type='SYSTEM' AND decided_by_user_id IS NULL "
+          "AND objective_attempt_id IS NOT NULL", 1, "system objective decision retains attempt")
+    rejected("UPDATE recruitment_stage_decisions SET decision_source='MANUAL', "
+             "objective_attempt_id=NULL" + decision_where,
+             "system cannot make a manual decision", error_code=4025)
+    rejected("UPDATE recruitment_stage_decisions SET decision_source='VOTE_TIE_OVERRIDE', "
+             "objective_attempt_id=NULL" + decision_where,
+             "tie override requires human attribution", error_code=4025)
+    rejected("INSERT INTO recruitment_stage_decisions "
+             "(community_id,application_id,stage_id,decision_actor_type,decision_source,outcome) "
+             "VALUES (981001,985001,984002,'SYSTEM','VOTE_MAJORITY','APPROVE')",
+             "system decision cannot cross Community stage boundary", error_code=1452)
+    execute("UPDATE recruitment_stage_decisions SET decision_actor_type='HUMAN', "
+            "decided_by_user_id=981001" + decision_where)
     count(
         "SELECT COUNT(*) FROM recruitment_stage_attempt_policies "
         "WHERE score_visibility='PRIVATE'",
@@ -1651,6 +1681,49 @@ def run() -> None:
         "WHERE community_id=981001 LIMIT 1",
         "cross-Community acknowledgement forbidden", error_code=1452,
     )
+
+    # Frozen electorate is separate from legacy assessments and ballots. No
+    # migration invents a roster from historical/live role assignments.
+    count("SELECT COUNT(*) FROM recruitment_vote_electorates", 0,
+          "no existing candidacy gets a fabricated electorate")
+    count("SELECT COUNT(*) FROM recruitment_vote_electorate_members", 0,
+          "no existing ballot gets a fabricated elector")
+    count("SELECT COUNT(*) FROM flyway_schema_history WHERE success=1 AND version='20261215.003'",
+          1, "electorate migration recorded once")
+    header = "INSERT INTO recruitment_vote_electorates (community_id,application_id,stage_id,member_count) "
+    member = "INSERT INTO recruitment_vote_electorate_members (community_id,application_id,stage_id,voter_user_id) "
+    rejected(header + "VALUES (981002,985001,984001,1)", "electorate cannot cross Community", error_code=1452)
+    rejected(header + "VALUES (981001,985001,984003,1)", "electorate cannot cross process version", error_code=1452)
+    rejected(member + "VALUES (981001,985001,984001,981003)", "member requires existing electorate", error_code=1452)
+    execute("SET time_zone='+03:00'; " + header + "VALUES (981001,985001,984001,1)")
+    count("SELECT COUNT(*) FROM recruitment_vote_electorates WHERE community_id=981001 "
+          "AND ABS(TIMESTAMPDIFF(SECOND,frozen_at,UTC_TIMESTAMP(6)))<5",
+          1, "electorate timestamp remains UTC")
+    rejected(header + "VALUES (981001,985001,984001,1)", "one snapshot per application stage", error_code=1062)
+    rejected(member + "VALUES (981001,985001,984001,981002)", "voter requires same-Community membership", error_code=1452)
+    execute(member + "VALUES (981001,985001,984001,981003)")
+    rejected(member + "VALUES (981001,985001,984001,981003)", "one membership per voter", error_code=1062)
+    rejected(member + "VALUES (981002,985001,984001,981002)", "member cannot cross snapshot Community", error_code=1452)
+    rejected("DELETE FROM recruitment_vote_electorates WHERE community_id=981001 AND application_id=985001 AND stage_id=984001",
+             "snapshot cannot be deleted while member evidence exists", error_code=1451)
+    # An empty but explicitly frozen group is distinct from a missing snapshot.
+    execute(header + "VALUES (981002,985002,984002,0)")
+    count("SELECT COUNT(*) FROM recruitment_vote_electorates WHERE community_id=981002 AND member_count=0",
+          1, "empty electorate can be recorded without fabricating voters")
+
+    # Final deciders: exactly one target, always inside the same Community.
+    count("SELECT COUNT(*) FROM recruitment_stage_deciders", 0,
+          "no existing stage gets a fabricated decider")
+    decider = ("INSERT INTO recruitment_stage_deciders "
+               "(community_id,process_version_id,stage_id,user_id,role_id,created_by_user_id) ")
+    rejected(decider + "VALUES (981001,983001,984001,NULL,NULL,981002)",
+             "decider requires a person or role", error_code=4025)
+    execute(decider + "VALUES (981001,983001,984001,981003,NULL,981002)")
+    rejected(decider + "VALUES (981001,983001,984001,981003,NULL,981002)",
+             "one decider designation per person and stage", error_code=1062)
+    rejected(decider + "VALUES (981002,983001,984001,981003,NULL,981002)",
+             "decider cannot cross Community", error_code=1452)
+
     compose(
         "run", "--rm", "--no-deps", "flyway",
         "-locations=filesystem:/flyway/baseline,filesystem:/flyway/official",
