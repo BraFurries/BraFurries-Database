@@ -778,7 +778,7 @@ def run() -> None:
             "SELECT COUNT(*) FROM information_schema.TABLES "
             "WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN "
             "('guild_role_tool_operations','guild_role_tool_audit')"
-        )) + 20, "schema count includes Drive external administration",
+        )) + 22, "schema count includes Drive external administration and frozen electorate",
     )
     count(
         "SELECT COUNT(*) FROM information_schema.TABLES "
@@ -1033,7 +1033,7 @@ def run() -> None:
     count(
         "SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS "
         "WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME LIKE 'recruitment_%'",
-        35, "all recruitment foreign keys including candidate appeals exist",
+        38, "all recruitment foreign keys including frozen electorate exist",
     )
 
     execute(
@@ -1651,6 +1651,36 @@ def run() -> None:
         "WHERE community_id=981001 LIMIT 1",
         "cross-Community acknowledgement forbidden", error_code=1452,
     )
+
+    # Frozen electorate is separate from legacy assessments and ballots. No
+    # migration invents a roster from historical/live role assignments.
+    count("SELECT COUNT(*) FROM recruitment_vote_electorates", 0,
+          "no existing candidacy gets a fabricated electorate")
+    count("SELECT COUNT(*) FROM recruitment_vote_electorate_members", 0,
+          "no existing ballot gets a fabricated elector")
+    count("SELECT COUNT(*) FROM flyway_schema_history WHERE success=1 AND version='20261215.003'",
+          1, "electorate migration recorded once")
+    header = "INSERT INTO recruitment_vote_electorates (community_id,application_id,stage_id,member_count) "
+    member = "INSERT INTO recruitment_vote_electorate_members (community_id,application_id,stage_id,voter_user_id) "
+    rejected(header + "VALUES (981002,985001,984001,1)", "electorate cannot cross Community", error_code=1452)
+    rejected(header + "VALUES (981001,985001,984003,1)", "electorate cannot cross process version", error_code=1452)
+    rejected(member + "VALUES (981001,985001,984001,981003)", "member requires existing electorate", error_code=1452)
+    execute("SET time_zone='+03:00'; " + header + "VALUES (981001,985001,984001,1)")
+    count("SELECT COUNT(*) FROM recruitment_vote_electorates WHERE community_id=981001 "
+          "AND ABS(TIMESTAMPDIFF(SECOND,frozen_at,UTC_TIMESTAMP(6)))<5",
+          1, "electorate timestamp remains UTC")
+    rejected(header + "VALUES (981001,985001,984001,1)", "one snapshot per application stage", error_code=1062)
+    rejected(member + "VALUES (981001,985001,984001,981002)", "voter requires same-Community membership", error_code=1452)
+    execute(member + "VALUES (981001,985001,984001,981003)")
+    rejected(member + "VALUES (981001,985001,984001,981003)", "one membership per voter", error_code=1062)
+    rejected(member + "VALUES (981002,985001,984001,981002)", "member cannot cross snapshot Community", error_code=1452)
+    rejected("DELETE FROM recruitment_vote_electorates WHERE community_id=981001 AND application_id=985001 AND stage_id=984001",
+             "snapshot cannot be deleted while member evidence exists", error_code=1451)
+    # An empty but explicitly frozen group is distinct from a missing snapshot.
+    execute(header + "VALUES (981002,985002,984002,0)")
+    count("SELECT COUNT(*) FROM recruitment_vote_electorates WHERE community_id=981002 AND member_count=0",
+          1, "empty electorate can be recorded without fabricating voters")
+
     compose(
         "run", "--rm", "--no-deps", "flyway",
         "-locations=filesystem:/flyway/baseline,filesystem:/flyway/official",
