@@ -39,6 +39,31 @@ def verify() -> None:
         "VALUES (99212,'unknown','untrusted-sub')",
         "unknown OAuth providers are not valid",
     )
+    # Google unlink releases only the live subject, retaining the audit row.
+    query("UPDATE user_social_identities SET unlinked_provider_subject=provider_subject,"
+          "provider_subject=NULL, unlinked_at=CURRENT_TIMESTAMP(6), login_enabled=0 "
+          "WHERE provider='google' AND provider_subject='google-sub-99211'")
+    query("INSERT INTO user_social_identities (user_id,provider,provider_subject) "
+          "VALUES (99212,'google','google-sub-99211')")
+    require_equal(query("SELECT COUNT(*) FROM user_social_identities "
+                        "WHERE unlinked_provider_subject='google-sub-99211' AND user_id=99211"),
+                  "1", "unlink preserves original identity audit")
+    expect_sql_failure(
+        "UPDATE user_social_identities SET unlinked_provider_subject=provider_subject,"
+        "provider_subject=NULL,unlinked_at=CURRENT_TIMESTAMP(6),login_enabled=0 "
+        "WHERE provider='discord' AND provider_subject='discord-alt-99211'",
+        "Discord may be disabled but never unlinked",
+    )
+    query("INSERT INTO user_account_security_challenges "
+          "(user_id,purpose,token_hash,auth_version,target_email,expires_at) "
+          "VALUES (99212,'EMAIL_CHANGE',REPEAT('a',64),0,'new@example.org',"
+          "CURRENT_TIMESTAMP(6)+INTERVAL 30 MINUTE)")
+    expect_sql_failure(
+        "INSERT INTO user_account_security_challenges "
+        "(user_id,purpose,token_hash,auth_version,expires_at) "
+        "VALUES (99210,'PASSWORD_CHANGE',REPEAT('a',64),0,CURRENT_TIMESTAMP(6)+INTERVAL 5 MINUTE)",
+        "proof token hash globally unique",
+    )
     # OAuth challenge uniqueness and replay protection belong to Database #47.
     query("UPDATE users SET merged_into_user_id=99210 WHERE id=99211")
     query("INSERT INTO user_account_consolidations "
