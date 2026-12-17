@@ -24,6 +24,18 @@ MANIFEST = ROOT / "ownership/tables.yaml"
 VERSION = "20261020.001"
 # Preserve the historical 107-table fingerprint independently of future additive versions.
 LOCATIONS = "-locations=filesystem:/flyway/baseline"
+# Versioned additions are cataloged but deliberately absent from the immutable baseline.
+VERSIONED_ONLY_TABLES = {"user_account_security_challenges"}
+
+def baseline_inventory() -> list[str]:
+    catalog = {item["table"] for item in load_yaml_unique(MANIFEST)["tables"]}
+    if not VERSIONED_ONLY_TABLES.issubset(catalog):
+        raise SmokeFailure("versioned-only table missing from ownership manifest")
+    expected = sorted(catalog - VERSIONED_ONLY_TABLES)
+    if len(expected) != 107:
+        raise SmokeFailure("historical baseline inventory must contain exactly 107 tables")
+    return expected
+
 TABLE_NAME = re.compile(r"(?m)^CREATE TABLE `([a-z][a-z0-9_]*)`\s*\(")
 
 
@@ -33,7 +45,7 @@ def flyway(command: str, *, check: bool = True) -> int:
 
 
 def verify_schema() -> None:
-    expected = sorted(item["table"] for item in load_yaml_unique(MANIFEST)["tables"])
+    expected = baseline_inventory()
     actual = sorted(
         query(
             "SELECT TABLE_NAME FROM information_schema.TABLES "
@@ -44,7 +56,7 @@ def verify_schema() -> None:
     if expected != actual:
         missing, extra = sorted(set(expected)-set(actual)), sorted(set(actual)-set(expected))
         raise SmokeFailure(f"schema inventory mismatch: missing={missing}, unexpected={extra}")
-    print("PASS: exact 107-table inventory matches current ownership manifest")
+    print("PASS: exact 107-table inventory matches immutable baseline subset of ownership manifest")
     checks = [
         ("946", "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME<>'flyway_schema_history'", "946 application columns"),
         ("127", "SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE()", "127 foreign keys"),
@@ -81,7 +93,7 @@ def require_history(history_type: str) -> None:
 def verify_sql_static() -> None:
     ddl = BASELINE.read_text(encoding="utf-8")
     names = TABLE_NAME.findall(ddl)
-    expected = [item["table"] for item in load_yaml_unique(MANIFEST)["tables"]]
+    expected = baseline_inventory()
     if len(names)!=107 or len(set(names))!=107 or set(names)!=set(expected):
         raise SmokeFailure("baseline SQL does not contain exactly the 107 cataloged tables")
     if re.search(r"(?im)^\s*(?:CREATE DATABASE|USE |INSERT |UPDATE |DELETE |GRANT |DROP |ALTER USER)\b", ddl):
