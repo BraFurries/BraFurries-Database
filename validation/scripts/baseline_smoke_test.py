@@ -25,7 +25,12 @@ VERSION = "20261020.001"
 # Preserve the historical 107-table fingerprint independently of future additive versions.
 LOCATIONS = "-locations=filesystem:/flyway/baseline"
 # Versioned additions are cataloged but deliberately absent from the immutable baseline.
-VERSIONED_ONLY_TABLES = {"user_account_security_challenges"}
+VERSIONED_ONLY_TABLES = {
+    "user_account_security_challenges",
+    "platform_access_invites",
+    "platform_access_invite_permissions",
+    "platform_access_invite_roles",
+}
 
 def baseline_inventory() -> list[str]:
     catalog = {item["table"] for item in load_yaml_unique(MANIFEST)["tables"]}
