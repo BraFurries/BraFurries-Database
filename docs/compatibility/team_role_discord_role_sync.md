@@ -6,10 +6,10 @@ Migration: `flyway/sql/versioned/V20261222_002__team_role_discord_role_sync.sql`
 
 ## What changes
 
-- `community_team_roles` gains two nullable columns, `discord_guild_id` and `discord_role_id`, set together or both NULL (`ck_ctr_discord_link`). The guild FK `(community_id, discord_guild_id) → community_discord(community_id, guild_id)` keeps the link inside the same Community. Several internal roles may link to the same Discord role.
+- New table `community_team_role_discord_roles`: zero or more Discord roles linked to each internal role. The FKs `(community_id, role_id) → community_team_roles` (`ON DELETE CASCADE`) and `(community_id, guild_id) → community_discord` keep every link inside the same Community. The same Discord role may be linked to several internal roles.
 - New table `community_team_discord_role_sync`: one row per Community × guild × Discord account × linked Discord role, with `desired` (0/1) and the same `sync_status` / `version` lease model as `user_temp_roles` manual grants.
 
-No existing row changes. Every existing role stays unlinked, so nothing is synchronised until an administrator links a role.
+No existing table, column or row changes. Every existing role stays unlinked, so nothing is synchronised until an administrator links a role.
 
 ## Responsibilities
 
@@ -18,18 +18,18 @@ No existing row changes. Every existing role stays unlinked, so nothing is synch
 
 ## Semantics
 
-- Rows with `desired=0` always had `desired=1` before: removing the internal role (or its link) removes the Discord role.
+- Rows with `desired=0` always had `desired=1` before: removing the internal role from a member removes the Discord role, unless another of the member's internal roles is linked to it.
 - Members holding the Discord role without a matching internal role never get a row and are never touched by Coddy; the API only reports them.
 - Unlinking an internal role from Discord stops managing it: the API deletes rows no longer backed by any link, without removing roles.
 - `user_id` is informational and uses `ON DELETE SET NULL` so it never blocks an account merge; the API rewrites it at the next recomputation.
 
 ## Compatibility and rollout
 
-Additive. Current API and Coddy ignore the new columns and table (`ddl-auto=none`; the API entity maps explicit columns only).
+Additive. Current API and Coddy ignore the new tables.
 
 1. Apply this migration and verify the CHECK, the guild FK and the new table.
 2. Deploy BraFurries-API (link endpoints, recomputation, periodic sweep).
 3. Deploy Coddy (reconciler and member-join re-check). Before step 3, rows stay `PENDING` without effect.
 4. Deploy the Front.
 
-Rollback of applications leaves columns and rows intact; do not drop them as a routine rollback.
+Rollback of applications leaves tables and rows intact; do not drop them as a routine rollback.

@@ -1,6 +1,6 @@
 manifest_version: 1
 last_reviewed: '2026-10-20'
-table_count_expected: 112
+table_count_expected: 113
 schema_authority: BraFurries-Database
 semantics:
   runtime_access: Normal application data access; excludes identity-link reads and migration execution.
@@ -1148,6 +1148,50 @@ tables:
   - flyway/sql/versioned/V20261222_002__team_role_discord_role_sync.sql
   - docs/compatibility/team_role_discord_role_sync.md
   notes: Desired/observed Discord role state derived from internal Team role links. API writes desired (and user_id, informational, recomputed after identity merges); Coddy only moves sync_status/version/last_* through a CAS lease and never changes desired.
+- table: community_team_role_discord_roles
+  status: ACTIVE
+  domain_owner: API
+  schema_authority: BraFurries-Database
+  runtime_readers:
+  - BraFurries-API
+  runtime_writers:
+  - BraFurries-API
+  identity_merge_writer: []
+  current_ddl_owner: BRA_FURRIES_DATABASE_FLYWAY
+  id_semantics:
+  - community_id=INTERNAL_COMMUNITY_ID
+  - role_id=INTERNAL_COMMUNITY_TEAM_ROLE_ID
+  - guild_id=DISCORD_GUILD_SNOWFLAKE
+  - discord_role_id=DISCORD_ROLE_SNOWFLAKE_WITHOUT_FK
+  - created_by_user_id=INTERNAL_USER_ID
+  logical_key:
+  - community_id
+  - role_id
+  - guild_id
+  - discord_role_id
+  physical_keys:
+    primary_key:
+    - community_id
+    - role_id
+    - guild_id
+    - discord_role_id
+    non_unique_indexes:
+    - - community_id
+      - guild_id
+      - discord_role_id
+    foreign_keys:
+    - (community_id,role_id)=community_team_roles.(community_id,id) ON DELETE CASCADE
+    - (community_id,guild_id)=community_discord.(community_id,guild_id) ON DELETE RESTRICT
+    - created_by_user_id=users.id ON DELETE SET NULL
+  merge_policy: NOT_APPLICABLE
+  current_consumers:
+  - BraFurries-API
+  current_ddl_paths:
+  - BraFurries-Database/flyway/sql/versioned/V20261222_002__team_role_discord_role_sync.sql
+  evidence:
+  - flyway/sql/versioned/V20261222_002__team_role_discord_role_sync.sql
+  - docs/compatibility/team_role_discord_role_sync.md
+  notes: Zero or more Discord roles linked to an internal Community Team role; drives community_team_discord_role_sync. Both FKs are tenant-aware.
 - table: community_team_roles
   status: ACTIVE
   domain_owner: API
@@ -1162,8 +1206,6 @@ tables:
   - id=INTERNAL_COMMUNITY_TEAM_ROLE_ID
   - community_id=INTERNAL_COMMUNITY_ID
   - parent_role_id=INTERNAL_COMMUNITY_TEAM_ROLE_ID
-  - discord_guild_id=DISCORD_GUILD_SNOWFLAKE
-  - discord_role_id=DISCORD_ROLE_SNOWFLAKE_WITHOUT_FK
   logical_key: UNKNOWN
   physical_keys:
     primary_key:
@@ -1176,24 +1218,18 @@ tables:
       - active
     - - community_id
       - parent_role_id
-    - - community_id
-      - discord_guild_id
-      - discord_role_id
     foreign_keys:
     - community_id=communities.id ON DELETE RESTRICT
     - (community_id,parent_role_id)=community_team_roles.(community_id,id) ON DELETE RESTRICT
-    - (community_id,discord_guild_id)=community_discord.(community_id,guild_id) ON DELETE RESTRICT
   merge_policy: NOT_APPLICABLE
   current_consumers:
   - BraFurries-API
   current_ddl_paths:
   - docs/compatibility/community_team_roles.md
-  - BraFurries-Database/flyway/sql/versioned/V20261222_002__team_role_discord_role_sync.sql
   evidence:
   - docs/compatibility/community_team_roles.md
   - BraFurries-API/src/main/java/com/Brafurries/API/entity/community/CommunityTeamRole.java
-  - docs/compatibility/team_role_discord_role_sync.md
-  notes: Internal organizational role. Optional link to one Discord role (discord_guild_id + discord_role_id, both or neither) drives community_team_discord_role_sync; the role itself grants no Discord permission. Parent and guild FKs are tenant-aware.
+  notes: Internal organizational role, independent from Discord roles. Parent FK is tenant-aware.
 - table: community_user_capability_grants
   status: ACTIVE
   domain_owner: API
