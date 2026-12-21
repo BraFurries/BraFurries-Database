@@ -8,17 +8,11 @@
 --    can never point an old role ID at a different guild; both FKs are
 --    tenant-aware. The same Discord role may be linked to several internal roles.
 --    Deleting an internal role (only possible without assignments) drops its links.
---    `is_sensitive` records an explicit confirmation (by a Community admin or the
---    owner, enforced by the API) that the Discord role carries administrative
---    permissions; Coddy only grants a sensitive Discord role through such a link.
 CREATE TABLE `community_team_role_discord_roles` (
   `community_id` INT(11) NOT NULL,
   `role_id` INT(11) NOT NULL,
   `guild_id` BIGINT(20) NOT NULL,
   `discord_role_id` BIGINT(20) NOT NULL,
-  `is_sensitive` TINYINT(1) NOT NULL DEFAULT 0,
-  `sensitive_confirmed_at` DATETIME(6) NULL,
-  `sensitive_confirmed_by_user_id` INT(11) NULL,
   `created_by_user_id` INT(11) NULL,
   `created_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   PRIMARY KEY (`community_id`, `role_id`, `guild_id`, `discord_role_id`),
@@ -31,14 +25,7 @@ CREATE TABLE `community_team_role_discord_roles` (
     ON UPDATE RESTRICT ON DELETE RESTRICT,
   CONSTRAINT `fk_ctrdr_creator` FOREIGN KEY (`created_by_user_id`)
     REFERENCES `users` (`id`) ON UPDATE RESTRICT ON DELETE SET NULL,
-  CONSTRAINT `fk_ctrdr_sensitive_confirmer` FOREIGN KEY (`sensitive_confirmed_by_user_id`)
-    REFERENCES `users` (`id`) ON UPDATE RESTRICT ON DELETE SET NULL,
-  CONSTRAINT `ck_ctrdr_snowflake` CHECK (`discord_role_id` > 0),
-  -- The confirmer column is FK SET NULL, which MariaDB forbids inside a CHECK;
-  -- the API always writes it together with the timestamp.
-  CONSTRAINT `ck_ctrdr_sensitive` CHECK (`is_sensitive` IN (0, 1)
-    AND ((`is_sensitive` = 0 AND `sensitive_confirmed_at` IS NULL)
-      OR (`is_sensitive` = 1 AND `sensitive_confirmed_at` IS NOT NULL)))
+  CONSTRAINT `ck_ctrdr_snowflake` CHECK (`discord_role_id` > 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- 2) One row per Discord account x linked Discord role. `desired` is written only
@@ -47,8 +34,7 @@ CREATE TABLE `community_team_role_discord_roles` (
 --    user_temp_roles. Rows with desired=0 always had desired=1 before: removing
 --    the internal role removes the Discord role; members that hold the Discord
 --    role without any internal role never get a row and are never touched.
---    `user_id` is informational (owner at the last recomputation). Only the
---    member's own Discord account is ever targeted, never identity-linked users.
+--    `user_id` is informational (owner at the last recomputation).
 CREATE TABLE `community_team_discord_role_sync` (
   `id` BIGINT(20) NOT NULL AUTO_INCREMENT,
   `community_id` INT(11) NOT NULL,

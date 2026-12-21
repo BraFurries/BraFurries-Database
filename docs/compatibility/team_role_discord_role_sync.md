@@ -2,7 +2,7 @@
 
 Status: **official additive versioned migration, pending production application**.
 
-Migration: `flyway/sql/versioned/V20261222_002__team_role_discord_role_sync.sql`.
+Migrations: `flyway/sql/versioned/V20261222_002__team_role_discord_role_sync.sql` (tables) and `V20261222_003__team_role_discord_sensitive_links.sql` (explicit confirmation of sensitive Discord roles).
 
 ## What changes
 
@@ -28,7 +28,7 @@ No existing table, column or row changes. Every existing role stays unlinked, so
 
 Additive. Current API and Coddy ignore the new tables.
 
-1. Apply this migration and verify the CHECK, the guild FK and the new table.
+1. Apply both migrations (002, then 003) and verify the CHECKs, the tenant-aware FKs and the new tables.
 2. Deploy BraFurries-API (link endpoints, recomputation, periodic sweep).
 3. Deploy Coddy (reconciler and member-join re-check). Before step 3, rows stay `PENDING` without effect.
 4. Deploy the Front.

@@ -1192,8 +1192,10 @@ tables:
   - BraFurries-Discord
   current_ddl_paths:
   - BraFurries-Database/flyway/sql/versioned/V20261222_002__team_role_discord_role_sync.sql
+  - BraFurries-Database/flyway/sql/versioned/V20261222_003__team_role_discord_sensitive_links.sql
   evidence:
   - flyway/sql/versioned/V20261222_002__team_role_discord_role_sync.sql
+  - flyway/sql/versioned/V20261222_003__team_role_discord_sensitive_links.sql
   - docs/compatibility/team_role_discord_role_sync.md
   notes: Zero or more Discord roles linked to an internal Community Team role; drives community_team_discord_role_sync. `is_sensitive` is an explicit admin/owner confirmation; Coddy reads it before granting a Discord role with administrative permissions. Both FKs are tenant-aware.
 - table: community_team_roles
