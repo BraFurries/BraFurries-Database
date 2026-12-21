@@ -1261,6 +1261,15 @@ def run() -> None:
         "out-of-range assessment score denied", error_code=4025,
     )
     rejected(
+        "UPDATE recruitment_stage_assessments SET verdict='MAYBE' "
+        "WHERE community_id=981001 AND application_id=985001 AND stage_id=984001",
+        "unrecognized reviewer verdict denied", error_code=4025,
+    )
+    execute(
+        "UPDATE recruitment_stage_assessments SET verdict='APPROVE' "
+        "WHERE community_id=981001 AND application_id=985001 AND stage_id=984001"
+    )
+    rejected(
         "INSERT INTO recruitment_stage_votes "
         "(community_id,application_id,stage_id,voter_user_id,choice) "
         "VALUES (981002,985001,984001,981001,'APPROVE')",
@@ -1459,6 +1468,24 @@ def run() -> None:
         "unrecognized attempt strategy is rejected", error_code=4025,
     )
     rejected(
+        "UPDATE recruitment_stage_attempt_policies SET auto_approve_percentage=70.00 "
+        "WHERE community_id=981001 AND stage_id=984001",
+        "automatic approval must be above the cut-off", error_code=4025,
+    )
+    rejected(
+        "UPDATE recruitment_stage_attempt_policies SET auto_approve_percentage=100.01 "
+        "WHERE community_id=981001 AND stage_id=984001",
+        "automatic approval cannot exceed 100", error_code=4025,
+    )
+    execute(
+        "UPDATE recruitment_stage_attempt_policies SET auto_approve_percentage=90.00 "
+        "WHERE community_id=981001 AND stage_id=984001"
+    )
+    execute(
+        "UPDATE recruitment_stage_attempt_policies SET auto_approve_percentage=NULL "
+        "WHERE community_id=981001 AND stage_id=984001"
+    )
+    rejected(
         "INSERT INTO recruitment_candidate_attempt_grades "
         "(community_id,attempt_id,earned_points,possible_points,"
         "correct_questions,total_questions,passing_percentage,passed) "
@@ -1538,6 +1565,18 @@ def run() -> None:
     rejected("UPDATE recruitment_stage_decisions SET decision_source='VOTE_TIE_OVERRIDE', "
              "objective_attempt_id=NULL" + decision_where,
              "tie override requires human attribution", error_code=4025)
+    for source in ("SCORE_THRESHOLD", "REVIEWER_VERDICT", "REVIEWER_QUORUM"):
+        execute("UPDATE recruitment_stage_decisions SET decision_source='" + source +
+                "', objective_attempt_id=NULL" + decision_where)
+    rejected("UPDATE recruitment_stage_decisions SET decision_source='SCORE_AVERAGE', "
+             "objective_attempt_id=NULL" + decision_where,
+             "unknown automatic source denied", error_code=4025)
+    rejected("UPDATE recruitment_stage_decisions SET decided_by_user_id=981001" + decision_where,
+             "system decision cannot be assigned to a human", error_code=4025)
+    execute("UPDATE recruitment_stage_decisions SET decision_source='OBJECTIVE_GRADE', "
+            "objective_attempt_id=(SELECT id FROM recruitment_candidate_attempts "
+            "WHERE community_id=981001 AND application_id=985001 AND stage_id=984001 LIMIT 1)"
+            + decision_where)
     rejected("INSERT INTO recruitment_stage_decisions "
              "(community_id,application_id,stage_id,decision_actor_type,decision_source,outcome) "
              "VALUES (981001,985001,984002,'SYSTEM','VOTE_MAJORITY','APPROVE')",
