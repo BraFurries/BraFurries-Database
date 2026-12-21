@@ -1,6 +1,6 @@
 manifest_version: 1
 last_reviewed: '2026-10-20'
-table_count_expected: 111
+table_count_expected: 113
 schema_authority: BraFurries-Database
 semantics:
   runtime_access: Normal application data access; excludes identity-link reads and migration execution.
@@ -1091,6 +1091,113 @@ tables:
   evidence:
   - flyway/sql/versioned/V20261001_002__create_community_authorization_foundation.sql
   notes: Stores role-derived capability codes; hierarchical scope and valid capability composition are API responsibilities.
+- table: community_team_discord_role_sync
+  status: ACTIVE
+  domain_owner: API
+  schema_authority: BraFurries-Database
+  runtime_readers:
+  - BraFurries-API
+  - BraFurries-Discord
+  runtime_writers:
+  - BraFurries-API
+  - BraFurries-Discord
+  identity_merge_writer: []
+  current_ddl_owner: BRA_FURRIES_DATABASE_FLYWAY
+  id_semantics:
+  - id=INTERNAL_TEAM_DISCORD_ROLE_SYNC_ID
+  - community_id=INTERNAL_COMMUNITY_ID
+  - guild_id=DISCORD_GUILD_SNOWFLAKE
+  - discord_user_id=DISCORD_USER_SNOWFLAKE_WITHOUT_FK
+  - discord_role_id=DISCORD_ROLE_SNOWFLAKE_WITHOUT_FK
+  - user_id=INTERNAL_USER_ID
+  logical_key:
+  - community_id
+  - guild_id
+  - discord_user_id
+  - discord_role_id
+  physical_keys:
+    primary_key:
+    - id
+    unique_keys:
+    - - community_id
+      - guild_id
+      - discord_user_id
+      - discord_role_id
+    non_unique_indexes:
+    - - sync_status
+      - updated_at
+      - id
+    - - guild_id
+      - discord_user_id
+    - - community_id
+      - user_id
+    - - community_id
+      - guild_id
+      - discord_role_id
+      - desired
+    foreign_keys:
+    - (community_id,guild_id)=community_discord.(community_id,guild_id) ON DELETE RESTRICT
+    - user_id=users.id ON DELETE SET NULL
+  merge_policy: NOT_APPLICABLE
+  current_consumers:
+  - BraFurries-API
+  - BraFurries-Discord
+  current_ddl_paths:
+  - BraFurries-Database/flyway/sql/versioned/V20261222_002__team_role_discord_role_sync.sql
+  evidence:
+  - flyway/sql/versioned/V20261222_002__team_role_discord_role_sync.sql
+  - docs/compatibility/team_role_discord_role_sync.md
+  notes: Desired/observed Discord role state derived from internal Team role links. API writes desired (and user_id, informational, recomputed after identity merges); Coddy only moves sync_status/version/last_* through a CAS lease and never changes desired.
+- table: community_team_role_discord_roles
+  status: ACTIVE
+  domain_owner: API
+  schema_authority: BraFurries-Database
+  runtime_readers:
+  - BraFurries-API
+  - BraFurries-Discord
+  runtime_writers:
+  - BraFurries-API
+  identity_merge_writer: []
+  current_ddl_owner: BRA_FURRIES_DATABASE_FLYWAY
+  id_semantics:
+  - community_id=INTERNAL_COMMUNITY_ID
+  - role_id=INTERNAL_COMMUNITY_TEAM_ROLE_ID
+  - guild_id=DISCORD_GUILD_SNOWFLAKE
+  - discord_role_id=DISCORD_ROLE_SNOWFLAKE_WITHOUT_FK
+  - sensitive_confirmed_by_user_id=INTERNAL_USER_ID
+  - created_by_user_id=INTERNAL_USER_ID
+  logical_key:
+  - community_id
+  - role_id
+  - guild_id
+  - discord_role_id
+  physical_keys:
+    primary_key:
+    - community_id
+    - role_id
+    - guild_id
+    - discord_role_id
+    non_unique_indexes:
+    - - community_id
+      - guild_id
+      - discord_role_id
+    foreign_keys:
+    - (community_id,role_id)=community_team_roles.(community_id,id) ON DELETE CASCADE
+    - (community_id,guild_id)=community_discord.(community_id,guild_id) ON DELETE RESTRICT
+    - sensitive_confirmed_by_user_id=users.id ON DELETE SET NULL
+    - created_by_user_id=users.id ON DELETE SET NULL
+  merge_policy: NOT_APPLICABLE
+  current_consumers:
+  - BraFurries-API
+  - BraFurries-Discord
+  current_ddl_paths:
+  - BraFurries-Database/flyway/sql/versioned/V20261222_002__team_role_discord_role_sync.sql
+  - BraFurries-Database/flyway/sql/versioned/V20261222_003__team_role_discord_sensitive_links.sql
+  evidence:
+  - flyway/sql/versioned/V20261222_002__team_role_discord_role_sync.sql
+  - flyway/sql/versioned/V20261222_003__team_role_discord_sensitive_links.sql
+  - docs/compatibility/team_role_discord_role_sync.md
+  notes: Zero or more Discord roles linked to an internal Community Team role; drives community_team_discord_role_sync. `is_sensitive` is an explicit admin/owner confirmation; Coddy reads it before granting a Discord role with administrative permissions. Both FKs are tenant-aware.
 - table: community_team_roles
   status: ACTIVE
   domain_owner: API

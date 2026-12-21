@@ -30,6 +30,8 @@ VERSIONED_ONLY_TABLES = {
     "platform_access_invites",
     "platform_access_invite_permissions",
     "platform_access_invite_roles",
+    "community_team_role_discord_roles",
+    "community_team_discord_role_sync",
 }
 
 def baseline_inventory() -> list[str]:
