@@ -1149,6 +1149,55 @@ def run() -> None:
         "VALUES (985099,981001,982001,983001,981001)",
         "duplicate candidate application per process is rejected", error_code=1062,
     )
+    # Waiting list, archiving and the active-slot uniqueness (V20261222_001).
+    rejected(
+        "UPDATE recruitment_applications SET status='WAITLISTED' "
+        "WHERE community_id=981001 AND id=985001",
+        "waiting list requires a position", error_code=4025,
+    )
+    rejected(
+        "UPDATE recruitment_applications SET waitlist_position=1 "
+        "WHERE community_id=981001 AND id=985001",
+        "a position only exists for a waitlisted application", error_code=4025,
+    )
+    rejected(
+        "UPDATE recruitment_applications SET status='ARCHIVED' "
+        "WHERE community_id=981001 AND id=985001",
+        "archiving requires its timestamp", error_code=4025,
+    )
+    execute(
+        "UPDATE recruitment_applications SET status='WAITLISTED',waitlist_position=1 "
+        "WHERE community_id=981001 AND id=985001"
+    )
+    execute(
+        "UPDATE recruitment_applications SET status='ARCHIVED',waitlist_position=NULL,"
+        "archived_at=UTC_TIMESTAMP(6) WHERE community_id=981001 AND id=985001"
+    )
+    execute(
+        "INSERT INTO recruitment_applications "
+        "(id,community_id,process_id,process_version_id,candidate_user_id) "
+        "VALUES (985098,981001,982001,983001,981001)"
+    )
+    rejected(
+        "INSERT INTO recruitment_applications "
+        "(id,community_id,process_id,process_version_id,candidate_user_id) "
+        "VALUES (985097,981001,982001,983001,981001)",
+        "only one active application per candidate even after archiving", error_code=1062,
+    )
+    execute("DELETE FROM recruitment_applications WHERE community_id=981001 AND id=985098")
+    execute(
+        "UPDATE recruitment_applications SET status='IN_PROGRESS',archived_at=NULL "
+        "WHERE community_id=981001 AND id=985001"
+    )
+    rejected(
+        "UPDATE recruitment_processes SET reapply_cooldown_days=3651 "
+        "WHERE community_id=981001 AND id=982001",
+        "cool-down is bounded", error_code=4025,
+    )
+    execute(
+        "UPDATE recruitment_processes SET reapply_cooldown_days=90 "
+        "WHERE community_id=981001 AND id=982001"
+    )
     rejected(
         "INSERT INTO recruitment_application_stages "
         "(community_id,application_id,process_version_id,stage_id) "
