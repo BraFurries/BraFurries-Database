@@ -1,6 +1,6 @@
 manifest_version: 1
 last_reviewed: '2026-10-20'
-table_count_expected: 120
+table_count_expected: 123
 schema_authority: BraFurries-Database
 semantics:
   runtime_access: Normal application data access; excludes identity-link reads and migration execution.
@@ -653,9 +653,9 @@ tables:
   - BraFurries-API
   - BraFurries-Discord
   current_ddl_paths:
-  - BraFurries-Database/flyway/sql/versioned/V20261222_007__coddy_command_incidents.sql
+  - BraFurries-Database/flyway/sql/versioned/V20261222_008__coddy_command_incidents.sql
   evidence:
-  - flyway/sql/versioned/V20261222_007__coddy_command_incidents.sql
+  - flyway/sql/versioned/V20261222_008__coddy_command_incidents.sql
   notes: Coddy command failures (one row per invocation, idempotent) with tenant, Discord snowflakes, exception class, grouping fingerprint and masked summary; never arguments, tokens or tracebacks. API resolves incidents and requests opt-in DMs; Coddy delivers them and records the outcome. Retention about 90 days.
 - table: commands
   status: LEGACY_UNIMPLEMENTED
@@ -3568,3 +3568,126 @@ tables:
   - flyway/sql/versioned/V20261222_006__scheduled_messages_and_themes.sql
   - docs/compatibility/scheduled_messages_and_themes.md
   notes: Scheduled application and/or return of a theme; effects run through discord_theme_operations.
+- table: guild_raffles
+  status: ACTIVE
+  domain_owner: API
+  schema_authority: BraFurries-Database
+  runtime_readers:
+  - BraFurries-API
+  - BraFurries-Discord
+  runtime_writers:
+  - BraFurries-API
+  identity_merge_writer: []
+  current_ddl_owner: BRA_FURRIES_DATABASE_FLYWAY
+  id_semantics:
+  - guild_id=DISCORD_GUILD_SNOWFLAKE
+  - channel_id=DISCORD_CHANNEL_SNOWFLAKE
+  - message_id=DISCORD_MESSAGE_SNOWFLAKE
+  - prize_role_id=DISCORD_ROLE_SNOWFLAKE
+  - required_role_id=DISCORD_ROLE_SNOWFLAKE
+  - created_by_user_id=INTERNAL_USER_ID
+  logical_key:
+  - id
+  physical_keys:
+    primary_key:
+    - id
+    non_unique_indexes:
+    - - status
+      - ends_at
+      - id
+    - - announcement
+      - updated_at
+    - - guild_id
+      - id
+    foreign_keys:
+    - guild_id=community_discord.guild_id ON DELETE CASCADE
+    - created_by_user_id=users.id ON DELETE SET NULL
+  merge_policy: NOT_APPLICABLE
+  current_consumers:
+  - BraFurries-API
+  - BraFurries-Discord
+  current_ddl_paths:
+  - BraFurries-Database/flyway/sql/versioned/V20261222_007__guild_raffles.sql
+  evidence:
+  - flyway/sql/versioned/V20261222_007__guild_raffles.sql
+  - docs/compatibility/guild_raffles.md
+  notes: Raffles managed from the site; the row is the lock for entries, draw and cancellation.
+- table: guild_raffle_entries
+  status: ACTIVE
+  domain_owner: API
+  schema_authority: BraFurries-Database
+  runtime_readers:
+  - BraFurries-API
+  - BraFurries-Discord
+  runtime_writers:
+  - BraFurries-Discord
+  identity_merge_writer: []
+  current_ddl_owner: BRA_FURRIES_DATABASE_FLYWAY
+  id_semantics:
+  - raffle_id=INTERNAL_RAFFLE_ID
+  - user_id=INTERNAL_USER_ID
+  - discord_user_id=DISCORD_USER_SNOWFLAKE
+  logical_key:
+  - raffle_id
+  - user_id
+  physical_keys:
+    primary_key:
+    - raffle_id
+    - user_id
+    unique_keys:
+    - - raffle_id
+      - discord_user_id
+    non_unique_indexes:
+    - - user_id
+    foreign_keys:
+    - raffle_id=guild_raffles.id ON DELETE CASCADE
+    - user_id=users.id ON DELETE RESTRICT
+  merge_policy: NOT_APPLICABLE
+  current_consumers:
+  - BraFurries-API
+  - BraFurries-Discord
+  current_ddl_paths:
+  - BraFurries-Database/flyway/sql/versioned/V20261222_007__guild_raffles.sql
+  evidence:
+  - flyway/sql/versioned/V20261222_007__guild_raffles.sql
+  - docs/compatibility/guild_raffles.md
+  notes: One entry per person with the coins paid; Coddy charges user_economy in the same transaction.
+- table: guild_raffle_winners
+  status: ACTIVE
+  domain_owner: API
+  schema_authority: BraFurries-Database
+  runtime_readers:
+  - BraFurries-API
+  - BraFurries-Discord
+  runtime_writers:
+  - BraFurries-API
+  identity_merge_writer: []
+  current_ddl_owner: BRA_FURRIES_DATABASE_FLYWAY
+  id_semantics:
+  - raffle_id=INTERNAL_RAFFLE_ID
+  - user_id=INTERNAL_USER_ID
+  - discord_user_id=DISCORD_USER_SNOWFLAKE
+  - role_grant_id=INTERNAL_TEMPORARY_ROLE_GRANT_ID
+  - replaced_by_user_id=INTERNAL_USER_ID
+  logical_key:
+  - raffle_id
+  - user_id
+  physical_keys:
+    primary_key:
+    - id
+    unique_keys:
+    - - raffle_id
+      - user_id
+    foreign_keys:
+    - (raffle_id, user_id)=guild_raffle_entries(raffle_id, user_id) ON DELETE CASCADE
+    - replaced_by_user_id=users.id ON DELETE SET NULL
+  merge_policy: NOT_APPLICABLE
+  current_consumers:
+  - BraFurries-API
+  - BraFurries-Discord
+  current_ddl_paths:
+  - BraFurries-Database/flyway/sql/versioned/V20261222_007__guild_raffles.sql
+  evidence:
+  - flyway/sql/versioned/V20261222_007__guild_raffles.sql
+  - docs/compatibility/guild_raffles.md
+  notes: Everyone drawn, including replaced winners with the staff member and the reason.

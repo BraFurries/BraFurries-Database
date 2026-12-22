@@ -1,6 +1,6 @@
 # coddy_command_incidents
 
-Migration: `V20261222_007__coddy_command_incidents.sql` (expand only, no DML).
+Migration: `V20261222_008__coddy_command_incidents.sql` (expand only, no DML).
 Issue: BraFurries-API#126 (V1 history, V2 resolution and opt-in notification).
 
 ## Lifecycle
