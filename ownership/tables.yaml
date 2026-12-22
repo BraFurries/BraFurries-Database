@@ -1,6 +1,6 @@
 manifest_version: 1
 last_reviewed: '2026-10-20'
-table_count_expected: 114
+table_count_expected: 115
 schema_authority: BraFurries-Database
 semantics:
   runtime_access: Normal application data access; excludes identity-link reads and migration execution.
@@ -808,8 +808,10 @@ tables:
   domain_owner: DISCORD
   schema_authority: BraFurries-Database
   runtime_readers:
+  - BraFurries-API
   - BraFurries-Discord
   runtime_writers:
+  - BraFurries-API
   - BraFurries-Discord
   identity_merge_writer: []
   current_ddl_owner: MANUAL_OR_UNKNOWN
@@ -819,12 +821,14 @@ tables:
   physical_keys: TODO_CANONICAL_EXTRACTION
   merge_policy: NOT_APPLICABLE
   current_consumers:
+  - BraFurries-API
   - BraFurries-Discord
   current_ddl_paths: []
   evidence:
+  - flyway/sql/versioned/V20261222_005__economy_site_management.sql
   - schema-audit-v2
   - coddy-schema-current.sql-external-evidence
-  notes: Destructive identity consolidation is abandoned; records remain attached to their original User.
+  notes: Destructive identity consolidation is abandoned; records remain attached to their original User. V20261222_005 adds description, active/archived_at (pause and soft removal) and TEMPORARY_ROLE services (service_guild_id, service_role_id, duration); the API manages items from the Coddy site.
 - table: community_audit_log
   status: ACTIVE
   domain_owner: API
@@ -1318,8 +1322,10 @@ tables:
   domain_owner: DISCORD
   schema_authority: BraFurries-Database
   runtime_readers:
+  - BraFurries-API
   - BraFurries-Discord
   runtime_writers:
+  - BraFurries-API
   - BraFurries-Discord
   identity_merge_writer: []
   current_ddl_owner: BRA_FURRIES_DISCORD_RUNTIME
@@ -1334,14 +1340,16 @@ tables:
     - - server_guild_id
   merge_policy: NOT_APPLICABLE
   current_consumers:
+  - BraFurries-API
   - BraFurries-Discord
   current_ddl_paths:
   - BraFurries-Discord/core/database.py::_ensure_economy_config_columns
   evidence:
+  - flyway/sql/versioned/V20261222_005__economy_site_management.sql
   - schema-audit-v2
   - coddy-schema-current.sql-external-evidence
   - flyway/sql/versioned/V20260929_001__formalize_bump_configuration.sql
-  notes: DDL is lazy and can run from normal getters/setters. bump_points remains nullable by observed schema.
+  notes: DDL is lazy and can run from normal getters/setters. bump_points remains nullable by observed schema. V20261222_005 adds economy_enabled (default 1) and message_cooldown_seconds; the API edits settings from the Coddy site.
 - table: config_levels
   status: ACTIVE
   domain_owner: DISCORD
@@ -1882,6 +1890,40 @@ tables:
   - "production-structure-export-2026-10-20-external-evidence"
   - "flyway/sql/versioned/V20261007_004__create_discord_temporary_themes.sql"
   notes: "API-owned theme definitions. active_name is a STORED generated column used for name uniqueness among non-deleted themes; every theme lookup must filter by guild_id."
+- table: economy_message_reward_days
+  status: ACTIVE
+  domain_owner: DISCORD
+  schema_authority: BraFurries-Database
+  runtime_readers:
+  - BraFurries-Discord
+  runtime_writers:
+  - BraFurries-Discord
+  identity_merge_writer: []
+  current_ddl_owner: BRA_FURRIES_DATABASE_FLYWAY
+  id_semantics:
+  - guild_id=DISCORD_GUILD_SNOWFLAKE
+  - discord_user_id=DISCORD_USER_SNOWFLAKE
+  logical_key:
+  - guild_id
+  - discord_user_id
+  - reward_date
+  physical_keys:
+    primary_key:
+    - guild_id
+    - discord_user_id
+    - reward_date
+    non_unique_indexes:
+    - - reward_date
+    foreign_keys:
+    - guild_id=community_discord.guild_id ON DELETE CASCADE
+  merge_policy: NOT_APPLICABLE
+  current_consumers:
+  - BraFurries-Discord
+  current_ddl_paths:
+  - BraFurries-Database/flyway/sql/versioned/V20261222_005__economy_site_management.sql
+  evidence:
+  - flyway/sql/versioned/V20261222_005__economy_site_management.sql
+  notes: Daily counters of coins earned by chatting (America/Sao_Paulo day), keyed by Discord snowflake. Disposable; Coddy prunes rows older than a few days.
 - table: event_scheduling
   status: ACTIVE
   domain_owner: API
