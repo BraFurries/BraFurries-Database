@@ -2439,10 +2439,11 @@ tables:
   current_ddl_paths:
   - BraFurries-Discord/core/database.py::initialize_portaria_base_config_table
   - BraFurries-Database/flyway/sql/versioned/V20261002_001__add_community_lifecycle_and_network_sync.sql
+  - BraFurries-Database/flyway/sql/versioned/V20261222_010__portaria_rejection_cooldown.sql
   evidence:
   - schema-audit-v2
   - coddy-schema-current.sql-external-evidence
-  notes: Legacy repair includes column transitions, backfill, and DROP COLUMN; classified CRITICAL. portaria_enabled is an independent lifecycle flag; its DEFAULT 1 preserves legacy enabled behavior and does not derive from formulario_portaria_ativo.
+  notes: Legacy repair includes column transitions, backfill, and DROP COLUMN; classified CRITICAL. portaria_enabled is an independent lifecycle flag; its DEFAULT 1 preserves legacy enabled behavior and does not derive from formulario_portaria_ativo. cooldown_reprovacao_* (OFF by default, 1-720h) is written by the API and enforced by Coddy from form_decisions.decided_at.
 - table: portaria_bypasses
   status: "ACTIVE"
   domain_owner: "DISCORD"

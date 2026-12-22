@@ -927,6 +927,14 @@ def run() -> None:
         1, "Portaria clarification remains disabled by default",
     )
     count(
+        "SELECT COUNT(*) FROM information_schema.COLUMNS "
+        "WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='portaria_base_config' "
+        "AND ((COLUMN_NAME='cooldown_reprovacao_ativo' AND COLUMN_DEFAULT='0') "
+        "OR (COLUMN_NAME='cooldown_reprovacao_horas' AND COLUMN_DEFAULT='24')) "
+        "AND IS_NULLABLE='NO'",
+        2, "Portaria rejection cooldown is off by default with a 24h window",
+    )
+    count(
         "SELECT COUNT(*) FROM flyway_schema_history "
         f"WHERE success=1 AND version='{MIGRATION_VERSION}'",
         1, "recruitment migration recorded exactly once",
