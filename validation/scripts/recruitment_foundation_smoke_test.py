@@ -778,7 +778,7 @@ def run() -> None:
             "SELECT COUNT(*) FROM information_schema.TABLES "
             "WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN "
             "('guild_role_tool_operations','guild_role_tool_audit')"
-        )) + 42, "schema count includes electorate, stage deciders, account security challenges, platform access invites, team role Discord sync, session handoff codes, economy message reward days, scheduled messages/themes guild raffles, Coddy command incidents and guild forms",
+        )) + 43, "schema count includes electorate, stage deciders, account security challenges, platform access invites, team role Discord sync, session handoff codes, economy message reward days and daily claims, scheduled messages/themes guild raffles, Coddy command incidents and guild forms",
     )
     count(
         "SELECT COUNT(*) FROM information_schema.TABLES "
