@@ -778,7 +778,7 @@ def run() -> None:
             "SELECT COUNT(*) FROM information_schema.TABLES "
             "WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN "
             "('guild_role_tool_operations','guild_role_tool_audit')"
-        )) + 29, "schema count includes electorate, stage deciders, account security challenges, platform access invites and team role Discord sync",
+        )) + 30, "schema count includes electorate, stage deciders, account security challenges, platform access invites, team role Discord sync and session handoff codes",
     )
     count(
         "SELECT COUNT(*) FROM information_schema.TABLES "
