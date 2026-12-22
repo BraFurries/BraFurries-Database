@@ -245,6 +245,25 @@ CREATE TABLE IF NOT EXISTS `config_economy` (
     UNIQUE KEY `uq_fixture_config_economy_guild` (`server_guild_id`)
 ) ENGINE=InnoDB;
 
+-- TEST FIXTURE ONLY: legacy community store shape (as in the adopted baseline),
+-- required by the economy site-management migration.
+CREATE TABLE IF NOT EXISTS `community_store` (
+    `id` INT(11) NOT NULL AUTO_INCREMENT,
+    `community_id` INT(11) NOT NULL DEFAULT 0,
+    `owner_user_id` INT(11) DEFAULT 0,
+    `item_name` CHAR(50) NOT NULL DEFAULT '0',
+    `item_price` INT(11) NOT NULL DEFAULT 0,
+    `item_image_url` VARCHAR(256) DEFAULT NULL,
+    `quantity_available` INT(11) DEFAULT 0,
+    `quantity_total` INT(11) DEFAULT 0,
+    `allow_multiple` BIT(1) NOT NULL DEFAULT b'0',
+    `is_service` BIT(1) NOT NULL DEFAULT b'0',
+    `duration` BIGINT(20) DEFAULT NULL,
+    PRIMARY KEY (`id`),
+    KEY `FK_community_store_communities` (`community_id`),
+    CONSTRAINT `FK_community_store_communities` FOREIGN KEY (`community_id`) REFERENCES `communities` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
 
 -- TEST FIXTURE ONLY: populated legacy Backup shape created historically by Coddy runtime DDL.
 -- Intentionally omits backup_type, periodicity_frequency, newer indexes/FKs and
