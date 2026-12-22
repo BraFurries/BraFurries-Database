@@ -38,6 +38,7 @@ VERSIONED_ONLY_TABLES = {
     "guild_message_schedules",
     "guild_message_deliveries",
     "discord_theme_schedules",
+    "coddy_command_incidents",
 }
 
 def baseline_inventory() -> list[str]:
