@@ -38,6 +38,9 @@ VERSIONED_ONLY_TABLES = {
     "guild_message_schedules",
     "guild_message_deliveries",
     "discord_theme_schedules",
+    "guild_raffles",
+    "guild_raffle_entries",
+    "guild_raffle_winners",
 }
 
 def baseline_inventory() -> list[str]:
