@@ -41,6 +41,7 @@ VERSIONED_ONLY_TABLES = {
     "guild_raffles",
     "guild_raffle_entries",
     "guild_raffle_winners",
+    "coddy_command_incidents",
 }
 
 def baseline_inventory() -> list[str]:
