@@ -935,6 +935,12 @@ def run() -> None:
         2, "Portaria rejection cooldown is off by default with a 24h window",
     )
     count(
+        "SELECT COUNT(*) FROM information_schema.COLUMNS "
+        "WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='portaria_base_config' "
+        "AND COLUMN_NAME='boas_vindas_aprovacao_ativa' AND COLUMN_DEFAULT='0' AND IS_NULLABLE='NO'",
+        1, "Portaria approval welcome is off by default",
+    )
+    count(
         "SELECT COUNT(*) FROM flyway_schema_history "
         f"WHERE success=1 AND version='{MIGRATION_VERSION}'",
         1, "recruitment migration recorded exactly once",
