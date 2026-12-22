@@ -1,6 +1,6 @@
 manifest_version: 1
 last_reviewed: '2026-10-20'
-table_count_expected: 115
+table_count_expected: 119
 schema_authority: BraFurries-Database
 semantics:
   runtime_access: Normal application data access; excludes identity-link reads and migration execution.
@@ -3356,3 +3356,162 @@ tables:
   - flyway/sql/versioned/V20261218_001__create_platform_access_invites.sql
   - docs/compatibility/platform-access-invites.md
   notes: Official Community Team roles preset on an invite; deleting a role removes it from invites.
+- table: guild_message_templates
+  status: ACTIVE
+  domain_owner: API
+  schema_authority: BraFurries-Database
+  runtime_readers:
+  - BraFurries-API
+  runtime_writers:
+  - BraFurries-API
+  identity_merge_writer: []
+  current_ddl_owner: BRA_FURRIES_DATABASE_FLYWAY
+  id_semantics:
+  - guild_id=DISCORD_GUILD_SNOWFLAKE
+  - updated_by_user_id=INTERNAL_USER_ID
+  logical_key:
+  - guild_id
+  - name
+  physical_keys:
+    primary_key:
+    - id
+    unique_keys:
+    - - guild_id
+      - name
+    foreign_keys:
+    - guild_id=community_discord.guild_id ON DELETE CASCADE
+    - updated_by_user_id=users.id ON DELETE SET NULL
+  merge_policy: NOT_APPLICABLE
+  current_consumers:
+  - BraFurries-API
+  current_ddl_paths:
+  - BraFurries-Database/flyway/sql/versioned/V20261222_006__scheduled_messages_and_themes.sql
+  evidence:
+  - flyway/sql/versioned/V20261222_006__scheduled_messages_and_themes.sql
+  - docs/compatibility/scheduled_messages_and_themes.md
+  notes: Reusable webhook messages shared by the people who manage the guild.
+- table: guild_message_schedules
+  status: ACTIVE
+  domain_owner: API
+  schema_authority: BraFurries-Database
+  runtime_readers:
+  - BraFurries-API
+  runtime_writers:
+  - BraFurries-API
+  identity_merge_writer: []
+  current_ddl_owner: BRA_FURRIES_DATABASE_FLYWAY
+  id_semantics:
+  - guild_id=DISCORD_GUILD_SNOWFLAKE
+  - webhook_id=DISCORD_WEBHOOK_SNOWFLAKE
+  - owner_user_id=INTERNAL_USER_ID
+  logical_key:
+  - id
+  physical_keys:
+    primary_key:
+    - id
+    non_unique_indexes:
+    - - status
+      - next_run_at
+      - id
+    - - guild_id
+      - status
+      - next_run_at
+    foreign_keys:
+    - guild_id=community_discord.guild_id ON DELETE CASCADE
+    - owner_user_id=users.id ON DELETE SET NULL
+  merge_policy: NOT_APPLICABLE
+  current_consumers:
+  - BraFurries-API
+  current_ddl_paths:
+  - BraFurries-Database/flyway/sql/versioned/V20261222_006__scheduled_messages_and_themes.sql
+  evidence:
+  - flyway/sql/versioned/V20261222_006__scheduled_messages_and_themes.sql
+  - docs/compatibility/scheduled_messages_and_themes.md
+  notes: One-off and recurring webhook messages; the owner live Discord permissions authorize each send.
+- table: guild_message_deliveries
+  status: ACTIVE
+  domain_owner: API
+  schema_authority: BraFurries-Database
+  runtime_readers:
+  - BraFurries-API
+  runtime_writers:
+  - BraFurries-API
+  identity_merge_writer: []
+  current_ddl_owner: BRA_FURRIES_DATABASE_FLYWAY
+  id_semantics:
+  - guild_id=DISCORD_GUILD_SNOWFLAKE
+  - schedule_id=INTERNAL_MESSAGE_SCHEDULE_ID
+  - webhook_id=DISCORD_WEBHOOK_SNOWFLAKE
+  - channel_id=DISCORD_CHANNEL_SNOWFLAKE
+  - discord_message_id=DISCORD_MESSAGE_SNOWFLAKE
+  - actor_user_id=INTERNAL_USER_ID
+  logical_key:
+  - schedule_id
+  - scheduled_for
+  physical_keys:
+    primary_key:
+    - id
+    unique_keys:
+    - - schedule_id
+      - scheduled_for
+    non_unique_indexes:
+    - - guild_id
+      - id
+    - - status
+      - created_at
+    foreign_keys:
+    - guild_id=community_discord.guild_id ON DELETE CASCADE
+    - schedule_id=guild_message_schedules.id ON DELETE SET NULL
+    - actor_user_id=users.id ON DELETE SET NULL
+  merge_policy: NOT_APPLICABLE
+  current_consumers:
+  - BraFurries-API
+  current_ddl_paths:
+  - BraFurries-Database/flyway/sql/versioned/V20261222_006__scheduled_messages_and_themes.sql
+  evidence:
+  - flyway/sql/versioned/V20261222_006__scheduled_messages_and_themes.sql
+  - docs/compatibility/scheduled_messages_and_themes.md
+  notes: Attempts of manual and scheduled sends without the message text; an occurrence is never sent twice.
+- table: discord_theme_schedules
+  status: ACTIVE
+  domain_owner: API
+  schema_authority: BraFurries-Database
+  runtime_readers:
+  - BraFurries-API
+  runtime_writers:
+  - BraFurries-API
+  identity_merge_writer: []
+  current_ddl_owner: BRA_FURRIES_DATABASE_FLYWAY
+  id_semantics:
+  - guild_id=DISCORD_GUILD_SNOWFLAKE
+  - theme_id=INTERNAL_DISCORD_THEME_ID
+  - application_id=INTERNAL_DISCORD_THEME_APPLICATION_ID
+  - owner_user_id=INTERNAL_USER_ID
+  logical_key:
+  - id
+  physical_keys:
+    primary_key:
+    - id
+    non_unique_indexes:
+    - - status
+      - id
+    - - guild_id
+      - status
+      - id
+    - - guild_id
+      - theme_id
+    - - guild_id
+      - application_id
+    foreign_keys:
+    - (guild_id, theme_id)=discord_themes(guild_id, id) ON DELETE RESTRICT
+    - (guild_id, application_id)=discord_theme_applications(guild_id, id) ON DELETE RESTRICT
+    - owner_user_id=users.id ON DELETE SET NULL
+  merge_policy: NOT_APPLICABLE
+  current_consumers:
+  - BraFurries-API
+  current_ddl_paths:
+  - BraFurries-Database/flyway/sql/versioned/V20261222_006__scheduled_messages_and_themes.sql
+  evidence:
+  - flyway/sql/versioned/V20261222_006__scheduled_messages_and_themes.sql
+  - docs/compatibility/scheduled_messages_and_themes.md
+  notes: Scheduled application and/or return of a theme; effects run through discord_theme_operations.

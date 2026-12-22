@@ -34,6 +34,10 @@ VERSIONED_ONLY_TABLES = {
     "community_team_discord_role_sync",
     "user_session_handoff_codes",
     "economy_message_reward_days",
+    "guild_message_templates",
+    "guild_message_schedules",
+    "guild_message_deliveries",
+    "discord_theme_schedules",
 }
 
 def baseline_inventory() -> list[str]:
