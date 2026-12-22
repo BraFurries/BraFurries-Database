@@ -1,6 +1,6 @@
 manifest_version: 1
 last_reviewed: '2026-10-20'
-table_count_expected: 123
+table_count_expected: 126
 schema_authority: BraFurries-Database
 semantics:
   runtime_access: Normal application data access; excludes identity-link reads and migration execution.
@@ -3691,3 +3691,142 @@ tables:
   - flyway/sql/versioned/V20261222_007__guild_raffles.sql
   - docs/compatibility/guild_raffles.md
   notes: Everyone drawn, including replaced winners with the staff member and the reason.
+- table: guild_forms
+  status: ACTIVE
+  domain_owner: API
+  schema_authority: BraFurries-Database
+  runtime_readers:
+  - BraFurries-API
+  - BraFurries-Discord
+  runtime_writers:
+  - BraFurries-API
+  identity_merge_writer: []
+  current_ddl_owner: BRA_FURRIES_DATABASE_FLYWAY
+  id_semantics:
+  - guild_id=DISCORD_GUILD_SNOWFLAKE
+  - channel_id=DISCORD_CHANNEL_SNOWFLAKE
+  - message_id=DISCORD_MESSAGE_SNOWFLAKE
+  - responses_channel_id=DISCORD_CHANNEL_SNOWFLAKE
+  - approved_role_id=DISCORD_ROLE_SNOWFLAKE
+  - required_role_id=DISCORD_ROLE_SNOWFLAKE
+  - created_by_user_id=INTERNAL_USER_ID
+  - updated_by_user_id=INTERNAL_USER_ID
+  logical_key:
+  - id
+  physical_keys:
+    primary_key:
+    - id
+    non_unique_indexes:
+    - - guild_id
+      - archived_at
+      - id
+    - - status
+      - closes_at
+      - id
+    foreign_keys:
+    - guild_id=community_discord.guild_id ON DELETE CASCADE
+    - created_by_user_id=users.id ON DELETE SET NULL
+    - updated_by_user_id=users.id ON DELETE SET NULL
+  merge_policy: NOT_APPLICABLE
+  current_consumers:
+  - BraFurries-API
+  - BraFurries-Discord
+  current_ddl_paths:
+  - BraFurries-Database/flyway/sql/versioned/V20261222_009__guild_forms.sql
+  evidence:
+  - flyway/sql/versioned/V20261222_009__guild_forms.sql
+  - docs/compatibility/guild_forms.md
+  notes: Forms managed from the site; the row is the lock for submissions. Independent of the Portaria form_* tables.
+- table: guild_form_versions
+  status: ACTIVE
+  domain_owner: API
+  schema_authority: BraFurries-Database
+  runtime_readers:
+  - BraFurries-API
+  - BraFurries-Discord
+  runtime_writers:
+  - BraFurries-API
+  identity_merge_writer: []
+  current_ddl_owner: BRA_FURRIES_DATABASE_FLYWAY
+  id_semantics:
+  - form_id=INTERNAL_FORM_ID
+  - created_by_user_id=INTERNAL_USER_ID
+  logical_key:
+  - form_id
+  - number
+  physical_keys:
+    primary_key:
+    - id
+    unique_keys:
+    - - form_id
+      - number
+    - - form_id
+      - id
+    foreign_keys:
+    - form_id=guild_forms.id ON DELETE CASCADE
+    - created_by_user_id=users.id ON DELETE SET NULL
+  merge_policy: NOT_APPLICABLE
+  current_consumers:
+  - BraFurries-API
+  - BraFurries-Discord
+  current_ddl_paths:
+  - BraFurries-Database/flyway/sql/versioned/V20261222_009__guild_forms.sql
+  evidence:
+  - flyway/sql/versioned/V20261222_009__guild_forms.sql
+  - docs/compatibility/guild_forms.md
+  notes: Immutable questions of each form version.
+- table: guild_form_responses
+  status: ACTIVE
+  domain_owner: API
+  schema_authority: BraFurries-Database
+  runtime_readers:
+  - BraFurries-API
+  - BraFurries-Discord
+  runtime_writers:
+  - BraFurries-API
+  - BraFurries-Discord
+  identity_merge_writer: []
+  current_ddl_owner: BRA_FURRIES_DATABASE_FLYWAY
+  id_semantics:
+  - form_id=INTERNAL_FORM_ID
+  - version_id=INTERNAL_FORM_VERSION_ID
+  - user_id=INTERNAL_USER_ID
+  - discord_user_id=DISCORD_USER_SNOWFLAKE
+  - interaction_id=DISCORD_INTERACTION_SNOWFLAKE
+  - posted_channel_id=DISCORD_CHANNEL_SNOWFLAKE
+  - posted_message_id=DISCORD_MESSAGE_SNOWFLAKE
+  - decided_by_user_id=INTERNAL_USER_ID
+  logical_key:
+  - interaction_id
+  physical_keys:
+    primary_key:
+    - id
+    unique_keys:
+    - - interaction_id
+    non_unique_indexes:
+    - - form_id
+      - status
+      - id
+    - - form_id
+      - version_id
+    - - form_id
+      - user_id
+      - created_at
+    - - role_status
+      - updated_at
+    - - notice_status
+      - updated_at
+    foreign_keys:
+    - (form_id, version_id)=guild_form_versions(form_id, id) ON DELETE CASCADE
+    - user_id=users.id ON DELETE RESTRICT
+    - decided_by_user_id=users.id ON DELETE SET NULL
+  merge_policy: NOT_APPLICABLE
+  current_consumers:
+  - BraFurries-API
+  - BraFurries-Discord
+  current_ddl_paths:
+  - BraFurries-Database/flyway/sql/versioned/V20261222_009__guild_forms.sql
+  evidence:
+  - flyway/sql/versioned/V20261222_009__guild_forms.sql
+  - docs/compatibility/guild_forms.md
+  notes: Personal data; answers never go to logs or audit. Decision effects are tracked per response.
