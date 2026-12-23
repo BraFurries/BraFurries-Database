@@ -1,6 +1,6 @@
 manifest_version: 1
 last_reviewed: '2026-10-20'
-table_count_expected: 131
+table_count_expected: 133
 schema_authority: BraFurries-Database
 semantics:
   runtime_access: Normal application data access; excludes identity-link reads and migration execution.
@@ -1502,6 +1502,89 @@ tables:
   - schema-audit-v2
   - coddy-schema-current.sql-external-evidence
   notes: ''
+- table: discord_role_panels
+  status: ACTIVE
+  domain_owner: DISCORD
+  schema_authority: BraFurries-Database
+  runtime_readers:
+  - BraFurries-API
+  - BraFurries-Discord
+  runtime_writers:
+  - BraFurries-API
+  - BraFurries-Discord
+  identity_merge_writer: []
+  current_ddl_owner: BRA_FURRIES_DATABASE_FLYWAY
+  id_semantics:
+  - community_id=COMMUNITY_ID
+  - guild_id=DISCORD_GUILD_SNOWFLAKE
+  - channel_id=DISCORD_CHANNEL_SNOWFLAKE
+  - message_id=DISCORD_MESSAGE_SNOWFLAKE
+  - required_role_id=DISCORD_ROLE_SNOWFLAKE
+  logical_key:
+  - id
+  physical_keys:
+    primary_key:
+    - id
+    unique_keys:
+    - - message_id
+    non_unique_indexes:
+    - - community_id
+      - guild_id
+      - deleted_at
+      - id
+    - - guild_id
+      - applied_revision
+      - desired_revision
+    foreign_keys:
+    - (community_id, guild_id)=community_discord(community_id, guild_id)
+    - created_by_user_id=users.id
+    - updated_by_user_id=users.id
+  merge_policy: NOT_APPLICABLE
+  current_consumers:
+  - BraFurries-API
+  - BraFurries-Discord
+  current_ddl_paths:
+  - BraFurries-Database/flyway/sql/versioned/V20261223_006__discord_role_panels.sql
+  evidence:
+  - flyway/sql/versioned/V20261223_006__discord_role_panels.sql
+  notes: "Role panels (buttons or select menu). API writes and bumps desired_revision; Coddy publishes/edits the message and records message_id and applied_revision. deleted_at keeps the row until Coddy deletes the message. Times are UTC, written explicitly."
+- table: discord_role_panel_options
+  status: ACTIVE
+  domain_owner: DISCORD
+  schema_authority: BraFurries-Database
+  runtime_readers:
+  - BraFurries-API
+  - BraFurries-Discord
+  runtime_writers:
+  - BraFurries-API
+  - BraFurries-Discord
+  identity_merge_writer: []
+  current_ddl_owner: BRA_FURRIES_DATABASE_FLYWAY
+  id_semantics:
+  - panel_id=DISCORD_ROLE_PANEL_ID
+  - role_id=DISCORD_ROLE_SNOWFLAKE
+  logical_key:
+  - id
+  physical_keys:
+    primary_key:
+    - id
+    unique_keys:
+    - - panel_id
+      - role_id
+    - - panel_id
+      - position
+    non_unique_indexes: []
+    foreign_keys:
+    - panel_id=discord_role_panels.id ON DELETE CASCADE
+  merge_policy: NOT_APPLICABLE
+  current_consumers:
+  - BraFurries-API
+  - BraFurries-Discord
+  current_ddl_paths:
+  - BraFurries-Database/flyway/sql/versioned/V20261223_006__discord_role_panels.sql
+  evidence:
+  - flyway/sql/versioned/V20261223_006__discord_role_panels.sql
+  notes: "One option per role in a panel, display position 0..24 (Discord limit of 25 buttons or select options). Written by the API with the panel."
 - table: discord_role_division
   status: LEGACY_UNUSED
   domain_owner: DISCORD

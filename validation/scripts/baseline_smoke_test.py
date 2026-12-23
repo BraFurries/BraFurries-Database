@@ -36,6 +36,8 @@ VERSIONED_ONLY_TABLES = {
     "economy_message_reward_days",
     "economy_daily_claims",
     "economy_owned_roles",
+    "discord_role_panels",
+    "discord_role_panel_options",
     "guild_level_roles",
     "guild_level_rewards",
     "guild_level_reward_grants",
