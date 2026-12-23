@@ -953,6 +953,13 @@ def run() -> None:
         4, "an equippable role is owned once per member",
     )
     count(
+        "SELECT COUNT(*) FROM information_schema.COLUMNS "
+        "WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='community_store' AND IS_NULLABLE='YES' "
+        "AND (COLUMN_DEFAULT IS NULL OR COLUMN_DEFAULT='NULL') AND COLUMN_NAME IN "
+        "('required_min_level','required_role_guild_id','required_role_id','required_role_name')",
+        4, "store purchase requirements are optional and empty by default",
+    )
+    count(
         "SELECT COUNT(*) FROM flyway_schema_history "
         f"WHERE success=1 AND version='{MIGRATION_VERSION}'",
         1, "recruitment migration recorded exactly once",
