@@ -35,6 +35,7 @@ VERSIONED_ONLY_TABLES = {
     "user_session_handoff_codes",
     "economy_message_reward_days",
     "economy_daily_claims",
+    "economy_owned_roles",
     "guild_message_templates",
     "guild_message_schedules",
     "guild_message_deliveries",
