@@ -3213,9 +3213,10 @@ tables:
   - BraFurries-Discord
   current_ddl_paths: []
   evidence:
+  - flyway/sql/versioned/V20261223_003__temp_role_expiry_clock.sql
   - schema-audit-v2
   - coddy-schema-current.sql-external-evidence
-  notes: disc_user_id is not a Discord snowflake.
+  notes: "disc_user_id is not a Discord snowflake. V20261223_003 adds expiry_clock (NULL = by origin, LEGACY UTC-3 wall time and MANUAL UTC; 'UTC' = UTC). Coddy writes 'UTC' from that release; V20261223_004 converts the remaining LEGACY rows."
 - table: user_account_security_challenges
   status: ACTIVE
   domain_owner: API

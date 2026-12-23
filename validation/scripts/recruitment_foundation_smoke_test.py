@@ -960,6 +960,12 @@ def run() -> None:
         4, "store purchase requirements are optional and empty by default",
     )
     count(
+        "SELECT COUNT(*) FROM information_schema.COLUMNS "
+        "WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='user_temp_roles' AND COLUMN_NAME='expiry_clock' "
+        "AND IS_NULLABLE='YES' AND (COLUMN_DEFAULT IS NULL OR COLUMN_DEFAULT='NULL')",
+        1, "temporary role expiry clock defaults to 'by origin'",
+    )
+    count(
         "SELECT COUNT(*) FROM flyway_schema_history "
         f"WHERE success=1 AND version='{MIGRATION_VERSION}'",
         1, "recruitment migration recorded exactly once",
