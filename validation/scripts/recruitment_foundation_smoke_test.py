@@ -941,6 +941,18 @@ def run() -> None:
         1, "Portaria approval welcome is off by default",
     )
     count(
+        "SELECT COUNT(*) FROM information_schema.CHECK_CONSTRAINTS "
+        "WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='community_store' "
+        "AND CONSTRAINT_NAME='ck_cs_service_type' AND CHECK_CLAUSE LIKE '%EQUIPPABLE_ROLE%'",
+        1, "store items accept equippable roles",
+    )
+    count(
+        "SELECT COUNT(*) FROM information_schema.STATISTICS "
+        "WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='economy_owned_roles' "
+        "AND INDEX_NAME='uq_eor_owner_role' AND NON_UNIQUE=0",
+        4, "an equippable role is owned once per member",
+    )
+    count(
         "SELECT COUNT(*) FROM flyway_schema_history "
         f"WHERE success=1 AND version='{MIGRATION_VERSION}'",
         1, "recruitment migration recorded exactly once",
