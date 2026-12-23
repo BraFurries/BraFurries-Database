@@ -778,7 +778,7 @@ def run() -> None:
             "SELECT COUNT(*) FROM information_schema.TABLES "
             "WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN "
             "('guild_role_tool_operations','guild_role_tool_audit')"
-        )) + 43, "schema count includes electorate, stage deciders, account security challenges, platform access invites, team role Discord sync, session handoff codes, economy message reward days and daily claims, scheduled messages/themes guild raffles, Coddy command incidents and guild forms",
+        )) + 44, "schema count includes electorate, stage deciders, account security challenges, platform access invites, team role Discord sync, session handoff codes, economy message reward days, daily claims and owned roles, scheduled messages/themes guild raffles, Coddy command incidents and guild forms",
     )
     count(
         "SELECT COUNT(*) FROM information_schema.TABLES "
@@ -939,6 +939,18 @@ def run() -> None:
         "WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='portaria_base_config' "
         "AND COLUMN_NAME='boas_vindas_aprovacao_ativa' AND COLUMN_DEFAULT='0' AND IS_NULLABLE='NO'",
         1, "Portaria approval welcome is off by default",
+    )
+    count(
+        "SELECT COUNT(*) FROM information_schema.CHECK_CONSTRAINTS "
+        "WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='community_store' "
+        "AND CONSTRAINT_NAME='ck_cs_service_type' AND CHECK_CLAUSE LIKE '%EQUIPPABLE_ROLE%'",
+        1, "store items accept equippable roles",
+    )
+    count(
+        "SELECT COUNT(*) FROM information_schema.STATISTICS "
+        "WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='economy_owned_roles' "
+        "AND INDEX_NAME='uq_eor_owner_role' AND NON_UNIQUE=0",
+        4, "an equippable role is owned once per member",
     )
     count(
         "SELECT COUNT(*) FROM flyway_schema_history "

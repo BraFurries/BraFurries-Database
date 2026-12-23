@@ -1,6 +1,6 @@
 manifest_version: 1
 last_reviewed: '2026-10-20'
-table_count_expected: 127
+table_count_expected: 128
 schema_authority: BraFurries-Database
 semantics:
   runtime_access: Normal application data access; excludes identity-link reads and migration execution.
@@ -879,9 +879,10 @@ tables:
   current_ddl_paths: []
   evidence:
   - flyway/sql/versioned/V20261222_005__economy_site_management.sql
+  - flyway/sql/versioned/V20261223_001__economy_role_items.sql
   - schema-audit-v2
   - coddy-schema-current.sql-external-evidence
-  notes: Destructive identity consolidation is abandoned; records remain attached to their original User. V20261222_005 adds description, active/archived_at (pause and soft removal) and TEMPORARY_ROLE services (service_guild_id, service_role_id, duration); the API manages items from the Coddy site.
+  notes: Destructive identity consolidation is abandoned; records remain attached to their original User. V20261222_005 adds description, active/archived_at (pause and soft removal) and TEMPORARY_ROLE services (service_guild_id, service_role_id, duration); the API manages items from the Coddy site. V20261223_001 adds EQUIPPABLE_ROLE (is_service=0, one per member, no duration); ownership lives in economy_owned_roles.
 - table: community_audit_log
   status: ACTIVE
   domain_owner: API
@@ -2008,6 +2009,57 @@ tables:
   evidence:
   - flyway/sql/versioned/V20261222_005__economy_site_management.sql
   notes: Daily counters of coins earned by chatting (America/Sao_Paulo day), keyed by Discord snowflake. Disposable; Coddy prunes rows older than a few days.
+- table: economy_owned_roles
+  status: ACTIVE
+  domain_owner: DISCORD
+  schema_authority: BraFurries-Database
+  runtime_readers:
+  - BraFurries-API
+  - BraFurries-Discord
+  runtime_writers:
+  - BraFurries-API
+  - BraFurries-Discord
+  identity_merge_writer: []
+  current_ddl_owner: BRA_FURRIES_DATABASE_FLYWAY
+  id_semantics:
+  - community_id=COMMUNITY_ID
+  - guild_id=DISCORD_GUILD_SNOWFLAKE
+  - owner_user_id=PLATFORM_USER_ID
+  - discord_user_id=DISCORD_USER_SNOWFLAKE
+  - role_id=DISCORD_ROLE_SNOWFLAKE
+  logical_key:
+  - community_id
+  - guild_id
+  - owner_user_id
+  - role_id
+  physical_keys:
+    primary_key:
+    - id
+    unique_keys:
+    - - community_id
+      - guild_id
+      - owner_user_id
+      - role_id
+    non_unique_indexes:
+    - - guild_id
+      - discord_user_id
+      - id
+    - - sync_status
+      - updated_at
+      - id
+    foreign_keys:
+    - (community_id, guild_id)=community_discord(community_id, guild_id)
+    - owner_user_id=users.id
+    - store_item_id=community_store.id ON DELETE SET NULL
+  merge_policy: NOT_APPLICABLE
+  current_consumers:
+  - BraFurries-API
+  - BraFurries-Discord
+  current_ddl_paths:
+  - BraFurries-Database/flyway/sql/versioned/V20261223_001__economy_role_items.sql
+  evidence:
+  - flyway/sql/versioned/V20261223_001__economy_role_items.sql
+  notes: Equippable store roles owned by a member. API (site) and Coddy (Discord) set `equipped` and mark PENDING; Coddy's reconciler applies the role and marks APPLIED/FAILED. role_added_by_bot guards against removing a role the member had for another reason.
 - table: event_scheduling
   status: ACTIVE
   domain_owner: API
