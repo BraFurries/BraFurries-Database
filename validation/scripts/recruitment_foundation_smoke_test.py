@@ -778,7 +778,7 @@ def run() -> None:
             "SELECT COUNT(*) FROM information_schema.TABLES "
             "WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN "
             "('guild_role_tool_operations','guild_role_tool_audit')"
-        )) + 44, "schema count includes electorate, stage deciders, account security challenges, platform access invites, team role Discord sync, session handoff codes, economy message reward days, daily claims and owned roles, scheduled messages/themes guild raffles, Coddy command incidents and guild forms",
+        )) + 47, "schema count includes level roles and rewards, electorate, stage deciders, account security challenges, platform access invites, team role Discord sync, session handoff codes, economy message reward days, daily claims and owned roles, scheduled messages/themes guild raffles, Coddy command incidents and guild forms",
     )
     count(
         "SELECT COUNT(*) FROM information_schema.TABLES "
@@ -958,6 +958,16 @@ def run() -> None:
         "AND (COLUMN_DEFAULT IS NULL OR COLUMN_DEFAULT='NULL') AND COLUMN_NAME IN "
         "('required_min_level','required_role_guild_id','required_role_id','required_role_name')",
         4, "store purchase requirements are optional and empty by default",
+    )
+    count(
+        "SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() "
+        "AND INDEX_NAME IN ('uq_glr_guild_role','uq_glr_guild_level','uq_glrg_once') AND NON_UNIQUE=0",
+        7, "one role per level and one payment per reward, member and level",
+    )
+    count(
+        "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() "
+        "AND TABLE_NAME='user_level' AND COLUMN_NAME='rewards_level' AND IS_NULLABLE='YES'",
+        1, "level rewards start unsettled",
     )
     count(
         "SELECT COUNT(*) FROM information_schema.COLUMNS "
