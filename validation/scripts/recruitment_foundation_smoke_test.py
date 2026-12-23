@@ -960,6 +960,16 @@ def run() -> None:
         4, "store purchase requirements are optional and empty by default",
     )
     count(
+        "SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() "
+        "AND INDEX_NAME IN ('uq_glr_guild_role','uq_glr_guild_level','uq_glrg_once') AND NON_UNIQUE=0",
+        7, "one role per level and one payment per reward, member and level",
+    )
+    count(
+        "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() "
+        "AND TABLE_NAME='user_level' AND COLUMN_NAME='rewards_level' AND IS_NULLABLE='YES'",
+        1, "level rewards start unsettled",
+    )
+    count(
         "SELECT COUNT(*) FROM information_schema.COLUMNS "
         "WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='user_temp_roles' AND COLUMN_NAME='expiry_clock' "
         "AND IS_NULLABLE='YES' AND (COLUMN_DEFAULT IS NULL OR COLUMN_DEFAULT='NULL')",

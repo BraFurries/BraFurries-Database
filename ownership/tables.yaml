@@ -1,6 +1,6 @@
 manifest_version: 1
 last_reviewed: '2026-10-20'
-table_count_expected: 128
+table_count_expected: 131
 schema_authority: BraFurries-Database
 semantics:
   runtime_access: Normal application data access; excludes identity-link reads and migration execution.
@@ -2958,6 +2958,7 @@ tables:
   - BraFurries-API
   current_ddl_paths:
   - BraFurries-Discord/core/database.py::initialize_user_level_voice_xp_columns
+  - BraFurries-Database/flyway/sql/versioned/V20261223_005__level_roles_and_rewards.sql
   evidence:
   - schema-audit-v2
   - coddy-schema-current.sql-external-evidence
@@ -3656,6 +3657,122 @@ tables:
   - flyway/sql/versioned/V20261222_006__scheduled_messages_and_themes.sql
   - docs/compatibility/scheduled_messages_and_themes.md
   notes: Scheduled application and/or return of a theme; effects run through discord_theme_operations.
+- table: guild_level_roles
+  status: ACTIVE
+  domain_owner: API
+  schema_authority: BraFurries-Database
+  runtime_readers:
+  - BraFurries-API
+  - BraFurries-Discord
+  runtime_writers:
+  - BraFurries-API
+  - BraFurries-Discord
+  identity_merge_writer: []
+  current_ddl_owner: BRA_FURRIES_DATABASE_FLYWAY
+  id_semantics:
+  - guild_id=DISCORD_GUILD_SNOWFLAKE
+  - role_id=DISCORD_ROLE_SNOWFLAKE
+  logical_key:
+  - guild_id
+  - role_id
+  physical_keys:
+    primary_key:
+    - id
+    unique_keys:
+    - - guild_id
+      - role_id
+    - - guild_id
+      - active_min_level
+    foreign_keys:
+    - guild_id=community_discord.guild_id ON DELETE CASCADE
+  merge_policy: NOT_APPLICABLE
+  current_consumers:
+  - BraFurries-API
+  - BraFurries-Discord
+  current_ddl_paths:
+  - BraFurries-Database/flyway/sql/versioned/V20261223_005__level_roles_and_rewards.sql
+  evidence:
+  - flyway/sql/versioned/V20261223_005__level_roles_and_rewards.sql
+  - docs/compatibility/level_roles_and_rewards.md
+  notes: Role that follows the member level; retired rows wait for Coddy to remove the role from everyone.
+- table: guild_level_rewards
+  status: ACTIVE
+  domain_owner: API
+  schema_authority: BraFurries-Database
+  runtime_readers:
+  - BraFurries-API
+  - BraFurries-Discord
+  runtime_writers:
+  - BraFurries-API
+  identity_merge_writer: []
+  current_ddl_owner: BRA_FURRIES_DATABASE_FLYWAY
+  id_semantics:
+  - guild_id=DISCORD_GUILD_SNOWFLAKE
+  - role_id=DISCORD_ROLE_SNOWFLAKE
+  - store_item_id=INTERNAL_STORE_ITEM_ID
+  - created_by_user_id=INTERNAL_USER_ID
+  logical_key:
+  - id
+  physical_keys:
+    primary_key:
+    - id
+    non_unique_indexes:
+    - - guild_id
+      - archived_at
+      - level_value
+      - id
+    foreign_keys:
+    - guild_id=community_discord.guild_id ON DELETE CASCADE
+    - created_by_user_id=users.id ON DELETE SET NULL
+  merge_policy: NOT_APPLICABLE
+  current_consumers:
+  - BraFurries-API
+  - BraFurries-Discord
+  current_ddl_paths:
+  - BraFurries-Database/flyway/sql/versioned/V20261223_005__level_roles_and_rewards.sql
+  evidence:
+  - flyway/sql/versioned/V20261223_005__level_roles_and_rewards.sql
+  - docs/compatibility/level_roles_and_rewards.md
+  notes: Prizes for a level or every N levels; archived instead of edited.
+- table: guild_level_reward_grants
+  status: ACTIVE
+  domain_owner: DISCORD
+  schema_authority: BraFurries-Database
+  runtime_readers:
+  - BraFurries-API
+  - BraFurries-Discord
+  runtime_writers:
+  - BraFurries-Discord
+  identity_merge_writer: []
+  current_ddl_owner: BRA_FURRIES_DATABASE_FLYWAY
+  id_semantics:
+  - reward_id=INTERNAL_LEVEL_REWARD_ID
+  - discord_user_id=DISCORD_USER_SNOWFLAKE
+  - role_id=DISCORD_ROLE_SNOWFLAKE
+  - store_item_id=INTERNAL_STORE_ITEM_ID
+  logical_key:
+  - reward_id
+  - discord_user_id
+  - level
+  physical_keys:
+    primary_key:
+    - id
+    unique_keys:
+    - - reward_id
+      - discord_user_id
+      - level
+    foreign_keys:
+    - reward_id=guild_level_rewards.id ON DELETE CASCADE
+  merge_policy: NOT_APPLICABLE
+  current_consumers:
+  - BraFurries-API
+  - BraFurries-Discord
+  current_ddl_paths:
+  - BraFurries-Database/flyway/sql/versioned/V20261223_005__level_roles_and_rewards.sql
+  evidence:
+  - flyway/sql/versioned/V20261223_005__level_roles_and_rewards.sql
+  - docs/compatibility/level_roles_and_rewards.md
+  notes: What each member received; the unique key pays a level once.
 - table: guild_raffles
   status: ACTIVE
   domain_owner: API
