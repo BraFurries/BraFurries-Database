@@ -3214,6 +3214,7 @@ tables:
   current_ddl_paths: []
   evidence:
   - flyway/sql/versioned/V20261223_003__temp_role_expiry_clock.sql
+  - flyway/sql/versioned/V20261223_004__temp_role_expiry_utc.sql
   - schema-audit-v2
   - coddy-schema-current.sql-external-evidence
   notes: "disc_user_id is not a Discord snowflake. V20261223_003 adds expiry_clock (NULL = by origin, LEGACY UTC-3 wall time and MANUAL UTC; 'UTC' = UTC). Coddy writes 'UTC' from that release; V20261223_004 converts the remaining LEGACY rows."
