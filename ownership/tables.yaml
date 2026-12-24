@@ -1,6 +1,6 @@
 manifest_version: 1
 last_reviewed: '2026-10-20'
-table_count_expected: 133
+table_count_expected: 136
 schema_authority: BraFurries-Database
 semantics:
   runtime_access: Normal application data access; excludes identity-link reads and migration execution.
@@ -1502,6 +1502,114 @@ tables:
   - schema-audit-v2
   - coddy-schema-current.sql-external-evidence
   notes: ''
+- table: discord_antispam_settings
+  status: ACTIVE
+  domain_owner: DISCORD
+  schema_authority: BraFurries-Database
+  runtime_readers:
+  - BraFurries-API
+  - BraFurries-Discord
+  runtime_writers:
+  - BraFurries-API
+  identity_merge_writer: []
+  current_ddl_owner: BRA_FURRIES_DATABASE_FLYWAY
+  id_semantics:
+  - community_id=COMMUNITY_ID
+  - guild_id=DISCORD_GUILD_SNOWFLAKE
+  logical_key:
+  - id
+  physical_keys:
+    primary_key:
+    - id
+    unique_keys:
+    - - guild_id
+    non_unique_indexes:
+    - - community_id
+      - guild_id
+    foreign_keys:
+    - (community_id, guild_id)=community_discord(community_id, guild_id)
+    - updated_by_user_id=users.id
+  merge_policy: NOT_APPLICABLE
+  current_consumers:
+  - BraFurries-API
+  - BraFurries-Discord
+  current_ddl_paths:
+  - BraFurries-Database/flyway/sql/versioned/V20261224_001__discord_antispam.sql
+  evidence:
+  - flyway/sql/versioned/V20261224_001__discord_antispam.sql
+  notes: "Anti-spam settings per guild, written by the API (no row = module off). Coddy reads them with a short cache. Times are UTC, written explicitly."
+- table: discord_antispam_exemptions
+  status: ACTIVE
+  domain_owner: DISCORD
+  schema_authority: BraFurries-Database
+  runtime_readers:
+  - BraFurries-API
+  - BraFurries-Discord
+  runtime_writers:
+  - BraFurries-API
+  identity_merge_writer: []
+  current_ddl_owner: BRA_FURRIES_DATABASE_FLYWAY
+  id_semantics:
+  - settings_id=DISCORD_ANTISPAM_SETTINGS_ID
+  - value=DISCORD_ROLE_OR_CHANNEL_SNOWFLAKE_OR_INVITE_CODE
+  logical_key:
+  - id
+  physical_keys:
+    primary_key:
+    - id
+    unique_keys:
+    - - settings_id
+      - kind
+      - value
+    non_unique_indexes: []
+    foreign_keys:
+    - settings_id=discord_antispam_settings.id ON DELETE CASCADE
+  merge_policy: NOT_APPLICABLE
+  current_consumers:
+  - BraFurries-API
+  - BraFurries-Discord
+  current_ddl_paths:
+  - BraFurries-Database/flyway/sql/versioned/V20261224_001__discord_antispam.sql
+  evidence:
+  - flyway/sql/versioned/V20261224_001__discord_antispam.sql
+  notes: "Roles and channels the anti-spam ignores, and invite codes of allowed servers. Written by the API with the settings."
+- table: discord_antispam_incidents
+  status: ACTIVE
+  domain_owner: DISCORD
+  schema_authority: BraFurries-Database
+  runtime_readers:
+  - BraFurries-API
+  - BraFurries-Discord
+  runtime_writers:
+  - BraFurries-Discord
+  identity_merge_writer: []
+  current_ddl_owner: BRA_FURRIES_DATABASE_FLYWAY
+  id_semantics:
+  - guild_id=DISCORD_GUILD_SNOWFLAKE
+  - user_id=DISCORD_USER_SNOWFLAKE
+  - channel_id=DISCORD_CHANNEL_SNOWFLAKE
+  logical_key:
+  - id
+  physical_keys:
+    primary_key:
+    - id
+    non_unique_indexes:
+    - - guild_id
+      - user_id
+      - created_at
+    - - guild_id
+      - created_at
+    - - created_at
+    foreign_keys: []
+  merge_policy: NOT_APPLICABLE
+  current_consumers:
+  - BraFurries-API
+  - BraFurries-Discord
+  current_ddl_paths:
+  - BraFurries-Database/flyway/sql/versioned/V20261224_001__discord_antispam.sql
+  evidence:
+  - flyway/sql/versioned/V20261224_001__discord_antispam.sql
+  notes: "One row per anti-spam action (no message content). Feeds escalation and the site's recent incidents; Coddy deletes rows older than 30 days."
 - table: discord_role_panels
   status: ACTIVE
   domain_owner: DISCORD
