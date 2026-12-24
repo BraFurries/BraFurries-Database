@@ -279,6 +279,36 @@ def assert_role_tool_tenant_and_concurrency() -> None:
         error_code=4025,
     )
     execute("UPDATE guild_role_tool_operations SET status='SUCCEEDED' WHERE id=910002")
+    for key, columns, values, message in (
+        ("clone-no-source", "role_id", "90503445", "a clone requires a source role"),
+        ("clone-same-role", "role_id,source_role_id", "90503444,90503444",
+         "a clone cannot target its own source"),
+        ("clone-no-target", "source_role_id", "90503444",
+         "a clone needs an existing destination or a name for the new role"),
+    ):
+        rejected(
+            "INSERT INTO guild_role_tool_operations "
+            "(community_id,guild_id,operation_key,operation_type,actor_user_id,"
+            f"actor_discord_user_id,preview_fingerprint,status,{columns}) "
+            f"VALUES (90503,90503001,'{key}','ROLE_CLONE',90503,90503777,"
+            f"REPEAT('d',64),'SUCCEEDED',{values})",
+            message,
+            error_code=4025,
+        )
+    execute(
+        "INSERT INTO guild_role_tool_operations "
+        "(id,community_id,guild_id,operation_key,operation_type,actor_user_id,"
+        "actor_discord_user_id,source_role_id,new_role_name,preview_fingerprint) "
+        "VALUES (910010,90503,90503001,'clone-role','ROLE_CLONE',90503,90503777,"
+        "90503444,'Cargo clonado',REPEAT('d',64))"
+    )
+    execute("UPDATE guild_role_tool_operations "
+            "SET role_id=90503446, status='SUCCEEDED' WHERE id=910010")
+    count(
+        "SELECT COUNT(*) FROM guild_role_tool_operations "
+        "WHERE id=910010 AND role_id=90503446 AND new_role_name='Cargo clonado'",
+        1, "a clone stores the created role next to the requested name",
+    )
     execute(
         "INSERT INTO guild_role_tool_operations "
         "(community_id,guild_id,operation_key,operation_type,actor_user_id,"
