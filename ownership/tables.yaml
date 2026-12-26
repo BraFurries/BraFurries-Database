@@ -1547,6 +1547,7 @@ tables:
   - BraFurries-Discord
   runtime_writers:
   - BraFurries-API
+  - BraFurries-Discord
   identity_merge_writer: []
   current_ddl_owner: BRA_FURRIES_DATABASE_FLYWAY
   id_semantics:
@@ -1572,7 +1573,7 @@ tables:
   - BraFurries-Database/flyway/sql/versioned/V20261224_001__discord_antispam.sql
   evidence:
   - flyway/sql/versioned/V20261224_001__discord_antispam.sql
-  notes: "Roles and channels the anti-spam ignores, and invite codes of allowed servers. Written by the API with the settings."
+  notes: "Roles and channels the anti-spam ignores, and invite codes of allowed servers. Written by the API with the settings; Coddy changes a single role exemption when it runs a role clone the API authorized."
 - table: discord_antispam_incidents
   status: ACTIVE
   domain_owner: DISCORD
