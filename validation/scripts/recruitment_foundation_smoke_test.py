@@ -567,6 +567,25 @@ def run() -> None:
         "VALUES (99601,'Client Example',99601)",
         "an artist is not their own client", error_code=4025,
     )
+    execute(
+        "INSERT INTO creator_studio_client_codes(owner_user_id,client_name,code) "
+        "VALUES (99601,'Client Example','7K4M9XQ2TB')"
+    )
+    rejected(
+        "INSERT INTO creator_studio_client_codes(owner_user_id,client_name,code) "
+        "VALUES (99601,'client example','8K4M9XQ2TB')",
+        "one code per client, whatever the letter case", error_code=1062,
+    )
+    rejected(
+        "INSERT INTO creator_studio_client_codes(owner_user_id,client_name,code) "
+        "VALUES (99602,'Client Example','7K4M9XQ2TB')",
+        "a code opens a single client", error_code=1062,
+    )
+    rejected(
+        "INSERT INTO creator_studio_client_codes(owner_user_id,client_name,code) "
+        "VALUES (99602,'Client Example','7k4m9xq2tb')",
+        "a code is stored in one form only", error_code=4025,
+    )
     rejected(
         "INSERT INTO creator_studio_commission_steps "
         "(owner_user_id,commission_id,name,position) "
@@ -876,7 +895,7 @@ def run() -> None:
             "SELECT COUNT(*) FROM information_schema.TABLES "
             "WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN "
             "('guild_role_tool_operations','guild_role_tool_audit')"
-        )) + 56, "schema count includes Creator Studio client tracking, client notes, anti-spam, role panels, level roles and rewards, electorate, stage deciders, account security challenges, platform access invites, team role Discord sync, session handoff codes, economy message reward days, daily claims and owned roles, scheduled messages/themes guild raffles, Coddy command incidents and guild forms",
+        )) + 57, "schema count includes Creator Studio client codes, client tracking, client notes, anti-spam, role panels, level roles and rewards, electorate, stage deciders, account security challenges, platform access invites, team role Discord sync, session handoff codes, economy message reward days, daily claims and owned roles, scheduled messages/themes guild raffles, Coddy command incidents and guild forms",
     )
     count(
         "SELECT COUNT(*) FROM information_schema.TABLES "

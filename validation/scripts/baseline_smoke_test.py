@@ -59,6 +59,7 @@ VERSIONED_ONLY_TABLES = {
     "creator_studio_sharing_defaults",
     "creator_studio_order_sharing",
     "creator_studio_client_accounts",
+    "creator_studio_client_codes",
 }
 
 def baseline_inventory() -> list[str]:
