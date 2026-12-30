@@ -417,6 +417,26 @@ def run() -> None:
         "(99601,'Artist One'),(99602,'Artist Two'),(99603,'Studio Owner')"
     )
     execute(
+        "INSERT INTO creator_studio_client_notes(owner_user_id,client_name,notes) "
+        "VALUES (99601,'Duda','Nota A'),(99602,'Duda','Nota B')"
+    )
+    rejected(
+        "INSERT INTO creator_studio_client_notes(owner_user_id,client_name,notes) "
+        "VALUES (99601,'duda','Outra')",
+        "one note per client for each artist, whatever the letter case", error_code=1062,
+    )
+    rejected(
+        "INSERT INTO creator_studio_client_notes(owner_user_id,client_name,notes) "
+        "VALUES (99601,'Teo','  ')",
+        "an empty client note is not stored", error_code=4025,
+    )
+    count(
+        "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() "
+        "AND TABLE_NAME='creator_studio_commissions' AND COLUMN_NAME='started_at' "
+        "AND IS_NULLABLE='YES'",
+        1, "an order can have an unknown start",
+    )
+    execute(
         "INSERT INTO creator_studio_subscriptions "
         "(user_id,tier,source_kind,status,starts_at,expires_at,issued_by_user_id) "
         "VALUES (99601,'FREE','INVITE','ACTIVE',"
@@ -808,7 +828,7 @@ def run() -> None:
             "SELECT COUNT(*) FROM information_schema.TABLES "
             "WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN "
             "('guild_role_tool_operations','guild_role_tool_audit')"
-        )) + 52, "schema count includes anti-spam, role panels, level roles and rewards, electorate, stage deciders, account security challenges, platform access invites, team role Discord sync, session handoff codes, economy message reward days, daily claims and owned roles, scheduled messages/themes guild raffles, Coddy command incidents and guild forms",
+        )) + 53, "schema count includes Creator Studio client notes, anti-spam, role panels, level roles and rewards, electorate, stage deciders, account security challenges, platform access invites, team role Discord sync, session handoff codes, economy message reward days, daily claims and owned roles, scheduled messages/themes guild raffles, Coddy command incidents and guild forms",
     )
     count(
         "SELECT COUNT(*) FROM information_schema.TABLES "
