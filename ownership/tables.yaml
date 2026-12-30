@@ -4227,3 +4227,35 @@ tables:
   - flyway/sql/versioned/V20261222_009__guild_forms.sql
   - docs/compatibility/guild_forms.md
   notes: Personal data; answers never go to logs or audit. Decision effects are tracked per response.
+- table: creator_studio_client_notes
+  status: ACTIVE
+  domain_owner: API
+  schema_authority: BraFurries-Database
+  runtime_readers:
+  - BraFurries-API
+  runtime_writers:
+  - BraFurries-API
+  identity_merge_writer: []
+  current_ddl_owner: BRA_FURRIES_DATABASE_FLYWAY
+  id_semantics:
+  - owner_user_id=INTERNAL_USER_ID
+  logical_key:
+  - owner_user_id
+  - client_name
+  physical_keys:
+    primary_key:
+    - id
+    unique_keys:
+    - - owner_user_id
+      - client_name
+    foreign_keys:
+    - owner_user_id=users.id ON DELETE RESTRICT
+  merge_policy: NOT_APPLICABLE
+  current_consumers:
+  - BraFurries-API
+  current_ddl_paths:
+  - BraFurries-Database/flyway/sql/versioned/V20261230_001__creator_studio_clients_and_start.sql
+  evidence:
+  - flyway/sql/versioned/V20261230_001__creator_studio_clients_and_start.sql
+  - docs/compatibility/creator_studio_clients.md
+  notes: Personal data private to the artist; client_name is free text matched to creator_studio_commissions, never an account.
