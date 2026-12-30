@@ -1,6 +1,6 @@
 manifest_version: 1
 last_reviewed: '2026-10-20'
-table_count_expected: 137
+table_count_expected: 140
 schema_authority: BraFurries-Database
 semantics:
   runtime_access: Normal application data access; excludes identity-link reads and migration execution.
@@ -4259,3 +4259,101 @@ tables:
   - flyway/sql/versioned/V20261230_001__creator_studio_clients_and_start.sql
   - docs/compatibility/creator_studio_clients.md
   notes: Personal data private to the artist; client_name is free text matched to creator_studio_commissions, never an account.
+- table: creator_studio_sharing_defaults
+  status: ACTIVE
+  domain_owner: API
+  schema_authority: BraFurries-Database
+  runtime_readers:
+  - BraFurries-API
+  runtime_writers:
+  - BraFurries-API
+  identity_merge_writer: []
+  current_ddl_owner: BRA_FURRIES_DATABASE_FLYWAY
+  id_semantics:
+  - owner_user_id=INTERNAL_USER_ID
+  logical_key:
+  - owner_user_id
+  physical_keys:
+    primary_key:
+    - owner_user_id
+    unique_keys: []
+    foreign_keys:
+    - owner_user_id=users.id ON DELETE RESTRICT
+  merge_policy: NOT_APPLICABLE
+  current_consumers:
+  - BraFurries-API
+  current_ddl_paths:
+  - BraFurries-Database/flyway/sql/versioned/V20261230_002__creator_studio_client_tracking.sql
+  evidence:
+  - flyway/sql/versioned/V20261230_002__creator_studio_client_tracking.sql
+  - docs/compatibility/creator_studio_client_tracking.md
+  notes: What an artist shows to clients by default; no row means the column defaults.
+- table: creator_studio_order_sharing
+  status: ACTIVE
+  domain_owner: API
+  schema_authority: BraFurries-Database
+  runtime_readers:
+  - BraFurries-API
+  runtime_writers:
+  - BraFurries-API
+  identity_merge_writer: []
+  current_ddl_owner: BRA_FURRIES_DATABASE_FLYWAY
+  id_semantics:
+  - owner_user_id=INTERNAL_USER_ID
+  - commission_id=creator_studio_commissions.id
+  logical_key:
+  - commission_id
+  physical_keys:
+    primary_key:
+    - commission_id
+    unique_keys:
+    - - link_token
+    foreign_keys:
+    - (owner_user_id, commission_id)=creator_studio_commissions(owner_user_id, id) ON DELETE RESTRICT
+  merge_policy: NOT_APPLICABLE
+  current_consumers:
+  - BraFurries-API
+  current_ddl_paths:
+  - BraFurries-Database/flyway/sql/versioned/V20261230_002__creator_studio_client_tracking.sql
+  evidence:
+  - flyway/sql/versioned/V20261230_002__creator_studio_client_tracking.sql
+  - docs/compatibility/creator_studio_client_tracking.md
+  notes: link_token is a bearer secret and never goes to logs; deleted before its order.
+- table: creator_studio_client_accounts
+  status: ACTIVE
+  domain_owner: API
+  schema_authority: BraFurries-Database
+  runtime_readers:
+  - BraFurries-API
+  runtime_writers:
+  - BraFurries-API
+  identity_merge_writer: []
+  current_ddl_owner: BRA_FURRIES_DATABASE_FLYWAY
+  id_semantics:
+  - owner_user_id=INTERNAL_USER_ID
+  - user_id=INTERNAL_USER_ID
+  logical_key:
+  - owner_user_id
+  - client_name
+  - user_id
+  physical_keys:
+    primary_key:
+    - id
+    unique_keys:
+    - - owner_user_id
+      - client_name
+      - user_id
+    - - owner_user_id
+      - linked_client_name
+    foreign_keys:
+    - owner_user_id=users.id ON DELETE RESTRICT
+    - user_id=users.id ON DELETE RESTRICT
+  merge_policy: NOT_APPLICABLE
+  current_consumers:
+  - BraFurries-API
+  current_ddl_paths:
+  - BraFurries-Database/flyway/sql/versioned/V20261230_002__creator_studio_client_tracking.sql
+  evidence:
+  - flyway/sql/versioned/V20261230_002__creator_studio_client_tracking.sql
+  - docs/compatibility/creator_studio_client_tracking.md
+  notes: Personal data; PENDING grants nothing. The API reads the accounts merged into the signed-in one.

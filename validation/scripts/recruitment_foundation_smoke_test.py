@@ -519,6 +519,54 @@ def run() -> None:
         "VALUES (99601,9960101,'ACCEPTED','Unverified client approval',CURRENT_DATE())",
         "timeline rejects unsupported approval state", error_code=4025,
     )
+    # Client tracking: private links and accounts confirmed by the artist.
+    execute("INSERT INTO creator_studio_sharing_defaults(owner_user_id) VALUES (99601)")
+    count(
+        "SELECT COUNT(*) FROM creator_studio_sharing_defaults WHERE owner_user_id=99601 "
+        "AND show_steps=1 AND show_due=0 AND show_queue=0",
+        1, "delivery date and queue position start hidden from clients",
+    )
+    rejected(
+        "INSERT INTO creator_studio_order_sharing(commission_id,owner_user_id) "
+        "VALUES (9960101,99602)",
+        "artist cannot share another artist's commission", error_code=1452,
+    )
+    rejected(
+        "INSERT INTO creator_studio_order_sharing(commission_id,owner_user_id,link_token,link_created_at) "
+        "VALUES (9960101,99601,'short',UTC_TIMESTAMP(6))",
+        "a guessable link is not stored", error_code=4025,
+    )
+    execute(
+        "INSERT INTO creator_studio_order_sharing(commission_id,owner_user_id,link_token,link_created_at) "
+        "VALUES (9960101,99601,REPEAT('a',64),UTC_TIMESTAMP(6))"
+    )
+    rejected(
+        "DELETE FROM creator_studio_commissions WHERE id=9960101",
+        "the link is removed before its commission", error_code=1451,
+    )
+    execute(
+        "INSERT INTO creator_studio_client_accounts(owner_user_id,client_name,user_id) VALUES "
+        "(99601,'Client Example',99602),(99601,'Client Example',99603)"
+    )
+    execute(
+        "UPDATE creator_studio_client_accounts SET status='LINKED',linked_at=UTC_TIMESTAMP(6) "
+        "WHERE owner_user_id=99601 AND user_id=99602"
+    )
+    rejected(
+        "UPDATE creator_studio_client_accounts SET status='LINKED',linked_at=UTC_TIMESTAMP(6) "
+        "WHERE owner_user_id=99601 AND user_id=99603",
+        "one confirmed account per client", error_code=1062,
+    )
+    rejected(
+        "INSERT INTO creator_studio_client_accounts(owner_user_id,client_name,user_id) "
+        "VALUES (99601,'client example',99603)",
+        "one request per account and client, whatever the letter case", error_code=1062,
+    )
+    rejected(
+        "INSERT INTO creator_studio_client_accounts(owner_user_id,client_name,user_id) "
+        "VALUES (99601,'Client Example',99601)",
+        "an artist is not their own client", error_code=4025,
+    )
     rejected(
         "INSERT INTO creator_studio_commission_steps "
         "(owner_user_id,commission_id,name,position) "
@@ -828,7 +876,7 @@ def run() -> None:
             "SELECT COUNT(*) FROM information_schema.TABLES "
             "WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN "
             "('guild_role_tool_operations','guild_role_tool_audit')"
-        )) + 53, "schema count includes Creator Studio client notes, anti-spam, role panels, level roles and rewards, electorate, stage deciders, account security challenges, platform access invites, team role Discord sync, session handoff codes, economy message reward days, daily claims and owned roles, scheduled messages/themes guild raffles, Coddy command incidents and guild forms",
+        )) + 56, "schema count includes Creator Studio client tracking, client notes, anti-spam, role panels, level roles and rewards, electorate, stage deciders, account security challenges, platform access invites, team role Discord sync, session handoff codes, economy message reward days, daily claims and owned roles, scheduled messages/themes guild raffles, Coddy command incidents and guild forms",
     )
     count(
         "SELECT COUNT(*) FROM information_schema.TABLES "
