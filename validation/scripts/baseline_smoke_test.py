@@ -56,6 +56,9 @@ VERSIONED_ONLY_TABLES = {
     "guild_form_versions",
     "guild_form_responses",
     "creator_studio_client_notes",
+    "creator_studio_sharing_defaults",
+    "creator_studio_order_sharing",
+    "creator_studio_client_accounts",
 }
 
 def baseline_inventory() -> list[str]:
