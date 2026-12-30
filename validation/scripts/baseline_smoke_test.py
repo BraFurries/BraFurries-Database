@@ -55,6 +55,7 @@ VERSIONED_ONLY_TABLES = {
     "guild_forms",
     "guild_form_versions",
     "guild_form_responses",
+    "creator_studio_client_notes",
 }
 
 def baseline_inventory() -> list[str]:
