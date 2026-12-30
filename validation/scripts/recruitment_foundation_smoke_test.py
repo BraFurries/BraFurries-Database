@@ -586,6 +586,39 @@ def run() -> None:
         "VALUES (99602,'Client Example','7k4m9xq2tb')",
         "a code is stored in one form only", error_code=4025,
     )
+    execute("INSERT INTO creator_studio_queues(id,owner_user_id,name,position) VALUES (99601001,99601,'Patreon',0)")
+    rejected(
+        "INSERT INTO creator_studio_queues(owner_user_id,name,position) VALUES (99601,'patreon',1)",
+        "one queue per name for each artist", error_code=1062,
+    )
+    rejected(
+        "INSERT INTO creator_studio_commissions(owner_user_id,title,client_name,requested_on,queue_id) "
+        "VALUES (99602,'Foreign queue','Someone',CURRENT_DATE(),99601001)",
+        "an order cannot enter another artist's queue", error_code=1452,
+    )
+    execute("UPDATE creator_studio_commissions SET queue_id=99601001 WHERE id=9960101 AND owner_user_id=99601")
+    count(
+        "SELECT COUNT(*) FROM creator_studio_order_sharing WHERE commission_id=9960101 AND public_mode='NAME'",
+        1, "existing choices keep the order's name",
+    )
+    execute("INSERT INTO creator_studio_public_queues(owner_user_id,handle) VALUES (99601,'artist-one')")
+    count(
+        "SELECT COUNT(*) FROM creator_studio_public_queues WHERE owner_user_id=99601 AND enabled=0",
+        1, "a queue is private until the artist opens it",
+    )
+    rejected(
+        "INSERT INTO creator_studio_public_queues(owner_user_id,handle) VALUES (99602,'artist-one')",
+        "one artist per public address", error_code=1062,
+    )
+    rejected(
+        "INSERT INTO creator_studio_public_queues(owner_user_id,handle) VALUES (99602,'Artist/..')",
+        "a public address has only safe characters", error_code=4025,
+    )
+    rejected(
+        "INSERT INTO creator_studio_pending_notices(commission_id,owner_user_id,before_status,due_at) "
+        "VALUES (9960101,99602,'QUEUED',UTC_TIMESTAMP(6))",
+        "a notice belongs to the order's artist", error_code=1452,
+    )
     rejected(
         "INSERT INTO creator_studio_commission_steps "
         "(owner_user_id,commission_id,name,position) "
@@ -895,7 +928,7 @@ def run() -> None:
             "SELECT COUNT(*) FROM information_schema.TABLES "
             "WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN "
             "('guild_role_tool_operations','guild_role_tool_audit')"
-        )) + 57, "schema count includes Creator Studio client codes, client tracking, client notes, anti-spam, role panels, level roles and rewards, electorate, stage deciders, account security challenges, platform access invites, team role Discord sync, session handoff codes, economy message reward days, daily claims and owned roles, scheduled messages/themes guild raffles, Coddy command incidents and guild forms",
+        )) + 61, "schema count includes Creator Studio public progress, client codes, client tracking, client notes, anti-spam, role panels, level roles and rewards, electorate, stage deciders, account security challenges, platform access invites, team role Discord sync, session handoff codes, economy message reward days, daily claims and owned roles, scheduled messages/themes guild raffles, Coddy command incidents and guild forms",
     )
     count(
         "SELECT COUNT(*) FROM information_schema.TABLES "
